@@ -1,0 +1,37 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --primary: 99 102 241;
+  --secondary: 168 85 247;
+}
+
+@layer base {
+  body {
+    @apply bg-background text-slate-800 antialiased font-sans;
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-surface border border-border rounded-xl p-4 shadow-sm transition-all duration-300;
+  }
+
+  .card-hover {
+    @apply hover:shadow-md hover:border-primary/20;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border;
+  }
+}
+
+/* Custom Gradients and Effects for Light Theme */
+.glass-header {
+  @apply bg-white/80 backdrop-blur-md border-b border-border;
+}
+
+.text-gradient {
+  @apply bg-clip-text text-transparent bg-gradient-to-r from-slate-900 to-slate-600;
+}

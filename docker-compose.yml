@@ -1,0 +1,34 @@
+services:
+  video-backend:
+    build: 
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: video-backend
+    restart: always
+    env_file:
+      - ./backend/.env
+    volumes:
+      - /tmp/transcode:/tmp/transcode
+    ports:
+      - "9011:9011"
+    networks:
+      - video-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  video-dashboard:
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile
+    container_name: video-dashboard
+    restart: always
+    ports:
+      - "3000:80"
+    depends_on:
+      - video-backend
+    networks:
+      - video-network
+
+networks:
+  video-network:
+    driver: bridge

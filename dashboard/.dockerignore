@@ -1,0 +1,12 @@
+node_modules
+dist
+build
+.git
+.github
+.gitignore
+.env*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+docker-compose*
+Dockerfile
