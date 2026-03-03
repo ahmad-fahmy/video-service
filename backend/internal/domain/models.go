@@ -54,19 +54,20 @@ var DefaultVideoQualities = map[string]VideoQualityConfig{
 		VideoBitrate: "500k", MaxRate: "550k", BufSize: "1000k",
 		AudioBitrate: "64k",
 	},
-	VideoQuality720p: {
-		Width: 1280, Height: 720,
-		VideoBitrate: "2500k", MaxRate: "2750k", BufSize: "5000k",
-		AudioBitrate: "128k",
-	},
-	VideoQuality1080p: {
-		Width: 1920, Height: 1080,
-		VideoBitrate: "5000k", MaxRate: "5500k", BufSize: "10000k",
-		AudioBitrate: "192k",
-	},
+	// VideoQuality720p: {
+	// 	Width: 1280, Height: 720,
+	// 	VideoBitrate: "2500k", MaxRate: "2750k", BufSize: "5000k",
+	// 	AudioBitrate: "128k",
+	// },
+	// VideoQuality1080p: {
+	// 	Width: 1920, Height: 1080,
+	// 	VideoBitrate: "5000k", MaxRate: "5500k", BufSize: "10000k",
+	// 	AudioBitrate: "192k",
+	// },
 }
 
-var VideoQualityOrder = []string{VideoQuality360p, VideoQuality720p, VideoQuality1080p}
+// var VideoQualityOrder = []string{VideoQuality360p, VideoQuality720p, VideoQuality1080p}
+var VideoQualityOrder = []string{VideoQuality360p}
 
 // ─── Payloads ───────────────────────────────────────────────────
 
@@ -77,9 +78,9 @@ type TranscodeVideoPayload struct {
 }
 
 type VideoVersion struct {
-	Video360pUrl  string `json:"video360pUrl"`
-	Video720pUrl  string `json:"video720pUrl"`
-	Video1080pUrl string `json:"video1080pUrl"`
+	Video360pUrl string `json:"video360pUrl"`
+	Video720pUrl string `json:"video720pUrl"`
+	// Video1080pUrl string `json:"video1080pUrl"`
 }
 
 type TranscodingCallbackPayload struct {

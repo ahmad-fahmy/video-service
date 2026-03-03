@@ -149,9 +149,10 @@ func ProcessTranscoding(job *domain.TranscodingJob) {
 
 	// Success!
 	version := domain.VideoVersion{
-		Video360pUrl:  mp4URLs[domain.VideoQuality360p],
-		Video720pUrl:  mp4URLs[domain.VideoQuality720p],
-		Video1080pUrl: mp4URLs[domain.VideoQuality1080p],
+		Video360pUrl: mp4URLs[domain.VideoQuality360p],
+		Video720pUrl: job.VideoURL,
+		// Video720pUrl:  mp4URLs[domain.VideoQuality720p],
+		// Video1080pUrl: mp4URLs[domain.VideoQuality1080p],
 	}
 	versionJSON, _ := json.Marshal(version)
 
