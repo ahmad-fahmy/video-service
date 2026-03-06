@@ -10,7 +10,7 @@ const (
 	VideoQuality360p  = "360p"
 	VideoQuality720p  = "720p"
 	VideoQuality1080p = "1080p"
-	MP4PathTemplate   = "public/campaign/%s/%s.mp4"
+	MP4PathTemplate   = "public/videos/transcode/%s/%s.mp4"
 
 	StatusPending        = "PENDING"
 	StatusProcessing     = "PROCESSING"

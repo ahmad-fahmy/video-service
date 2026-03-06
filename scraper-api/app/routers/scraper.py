@@ -59,7 +59,7 @@ def download(body: DownloadRequest, settings: SettingsDep) -> DownloadResponse:
 
     os.makedirs(settings.download_dir, exist_ok=True)
     download_path = os.path.join(settings.download_dir, f"{body.source_id}.mp4")
-    original_key = f"originals/{body.source_id}.mp4"
+    original_key = f"public/videos/originals/{body.source_id}.mp4"
     cookies = ig_service.yt_dlp_cookies_args(settings)
 
     print(f"[download] start: {body.source_id}", flush=True)
@@ -77,9 +77,12 @@ def download(body: DownloadRequest, settings: SettingsDep) -> DownloadResponse:
 
         print(f"[download] uploading to S3: {original_key}", flush=True)
         storage_service.upload_file(download_path, original_key, settings)
+        
+        # https://{bucket}.s3.{region}.amazonaws.com/{key}
+        full_url = f"https://{settings.s3_bucket}.s3.{settings.s3_region}.amazonaws.com/{original_key}"
 
-        print(f"[download] done: {original_key}", flush=True)
-        return DownloadResponse(original_key=original_key, success=True)
+        print(f"[download] done: {full_url}", flush=True)
+        return DownloadResponse(original_key=full_url, success=True)
 
     except subprocess.TimeoutExpired:
         print(f"[download] timeout: {body.source_id}", flush=True)
