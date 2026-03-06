@@ -35,7 +35,11 @@ func SetupDB() {
 	}
 
 	// Auto Migration
-	DB.AutoMigrate(&domain.TranscodingJob{})
+	DB.AutoMigrate(
+		&domain.TranscodingJob{},
+		&domain.SocialAccount{},
+		&domain.ScrapingRun{},
+	)
 }
 
 func SetupS3() {

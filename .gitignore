@@ -13,3 +13,6 @@ mocks/
 keycloak*
 .qodo
 *workspace
+node_modules/
+__pycache__/
+cookies/

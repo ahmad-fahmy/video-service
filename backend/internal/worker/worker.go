@@ -170,7 +170,16 @@ func ProcessTranscoding(job *domain.TranscodingJob) {
 		VideoDuration: duration,
 	}); err != nil {
 		fmt.Printf("[%s] callback failed: %v\n", job.VideoCode, err)
+		MarkCallbackFailed(job, fmt.Sprintf("callback failed: %v", err))
 	}
+}
+
+func MarkCallbackFailed(job *domain.TranscodingJob, errMsg string) {
+	fmt.Printf("[%s] CALLBACK FAILED: %s\n", job.VideoCode, errMsg)
+	config.DB.Model(job).Updates(map[string]interface{}{
+		"status":    domain.StatusCallbackFailed,
+		"error_msg": errMsg,
+	})
 }
 
 func MarkFailed(job *domain.TranscodingJob, errMsg string) {

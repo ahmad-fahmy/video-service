@@ -29,6 +29,39 @@ services:
     networks:
       - video-network
 
+  # ─────────────────────────────────────────────────────────────────────────
+  # scraper-api — Instagram reel scraper (FastAPI + yt-dlp + boto3)
+  # ─────────────────────────────────────────────────────────────────────────
+  scraper-api:
+    build:
+      context: ./scraper-api
+      dockerfile: Dockerfile
+    container_name: video-scraper-api
+    restart: always
+    ports:
+      - "7000:7000"
+    environment:
+      # S3 — reuse the same vars as video-backend (.env.template / backend/.env)
+      S3_ENDPOINT:   ${S3_ENDPOINT:-}                        # leave empty for real AWS
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY_PORTAL}
+      S3_SECRET_KEY: ${S3_SECRET_KEY_PORTAL}
+      S3_BUCKET:     ${S3_BUCKET_PORTAL}
+      S3_REGION:     ${S3_REGION_PORTAL:-ap-southeast-3}
+      # Instagram cookies (raw browser cookie string, optional)
+      INSTAGRAM_COOKIE: ${INSTAGRAM_COOKIE:-}
+    volumes:
+      - /tmp/scraper-downloads:/tmp/downloads   # ephemeral download staging
+      - ./scraper-api/cookies:/cookies           # persistent Netscape cookie files
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:7000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - video-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
 networks:
   video-network:
     driver: bridge

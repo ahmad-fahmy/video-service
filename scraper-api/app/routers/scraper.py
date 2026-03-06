@@ -1,0 +1,96 @@
+"""Scraper router — /metadata and /download endpoints."""
+import os
+import subprocess
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException
+
+from app.config import Settings, get_settings
+from app.models import (
+    DownloadRequest,
+    DownloadResponse,
+    MetadataRequest,
+    MetadataResponse,
+)
+from app.services import instagram as ig_service
+from app.services import storage as storage_service
+
+router = APIRouter(tags=["scraper"])
+
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+
+# yt-dlp format: best Instagram quality (native up to 1080p)
+_IG_FORMAT = "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best"
+_YT_DLP_DOWNLOAD_FLAGS = [
+    "--merge-output-format", "mp4",
+    "--no-playlist",
+    "--no-warnings",
+    "--retries", "10",
+    "--fragment-retries", "10",
+    "--socket-timeout", "60",
+    "--http-chunk-size", "10M",
+]
+
+
+@router.post("/metadata", response_model=MetadataResponse)
+def metadata(body: MetadataRequest, settings: SettingsDep) -> MetadataResponse:
+    """
+    Fetch Instagram reel metadata for a profile URL.
+
+    Returns JSONL in `stdout` — one JSON object per reel.
+    Requires a valid Instagram session cookie.
+    """
+    if not body.url:
+        raise HTTPException(status_code=400, detail="url is required")
+
+    result = ig_service.fetch_reels_metadata(body.url, body.max_videos, settings)
+    return MetadataResponse(**result)
+
+
+@router.post("/download", response_model=DownloadResponse)
+def download(body: DownloadRequest, settings: SettingsDep) -> DownloadResponse:
+    """
+    Download an Instagram reel via yt-dlp and upload it to S3.
+
+    The video is stored at `originals/<source_id>.mp4` in the configured bucket.
+    """
+    if not body.source_id or not body.source_url:
+        raise HTTPException(status_code=400, detail="source_id and source_url are required")
+
+    os.makedirs(settings.download_dir, exist_ok=True)
+    download_path = os.path.join(settings.download_dir, f"{body.source_id}.mp4")
+    original_key = f"originals/{body.source_id}.mp4"
+    cookies = ig_service.yt_dlp_cookies_args(settings)
+
+    print(f"[download] start: {body.source_id}", flush=True)
+    try:
+        result = subprocess.run(
+            ["yt-dlp", "-f", _IG_FORMAT, *_YT_DLP_DOWNLOAD_FLAGS, *cookies, "-o", download_path, body.source_url],
+            capture_output=True,
+            timeout=580,
+        )
+
+        if result.returncode != 0:
+            err = result.stderr.decode(errors="replace")
+            print(f"[download] yt-dlp failed: {err[:500]}", flush=True)
+            raise HTTPException(status_code=500, detail=f"yt-dlp failed: {err[:300]}")
+
+        print(f"[download] uploading to S3: {original_key}", flush=True)
+        storage_service.upload_file(download_path, original_key, settings)
+
+        print(f"[download] done: {original_key}", flush=True)
+        return DownloadResponse(original_key=original_key, success=True)
+
+    except subprocess.TimeoutExpired:
+        print(f"[download] timeout: {body.source_id}", flush=True)
+        raise HTTPException(status_code=408, detail="download/upload timeout (>580s)")
+    except HTTPException:
+        raise
+    except Exception as exc:
+        print(f"[download] exception: {exc}", flush=True)
+        raise HTTPException(status_code=500, detail=str(exc))
+    finally:
+        try:
+            os.remove(download_path)
+        except OSError:
+            pass

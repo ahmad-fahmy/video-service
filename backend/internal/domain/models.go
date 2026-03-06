@@ -12,10 +12,11 @@ const (
 	VideoQuality1080p = "1080p"
 	MP4PathTemplate   = "public/campaign/%s/%s.mp4"
 
-	StatusPending    = "PENDING"
-	StatusProcessing = "PROCESSING"
-	StatusSuccess    = "SUCCESS"
-	StatusFailed     = "FAILED"
+	StatusPending        = "PENDING"
+	StatusProcessing     = "PROCESSING"
+	StatusSuccess        = "SUCCESS"
+	StatusFailed         = "FAILED"
+	StatusCallbackFailed = "CALLBACK_FAILED"
 )
 
 // ─── Models ─────────────────────────────────────────────────────
@@ -38,9 +39,42 @@ func (TranscodingJob) TableName() string {
 	return "video_transcoding_jobs"
 }
 
+// SocialAccount represents an Instagram account registered for scraping.
+type SocialAccount struct {
+	ID                  uint       `gorm:"primaryKey" json:"id"`
+	Platform            string     `gorm:"default:'instagram'" json:"platform"`
+	AccountURL          string     `json:"account_url"`
+	AccountHandle       string     `json:"account_handle"`
+	MaxVideos           int        `gorm:"default:10" json:"max_videos"`
+	ScrapeIntervalHours int        `gorm:"default:24" json:"scrape_interval_hours"`
+	LastScrapedAt       *time.Time `json:"last_scraped_at"`
+	CreatedAt           time.Time  `json:"created_at"`
+	UpdatedAt           time.Time  `json:"updated_at"`
+}
+
+func (SocialAccount) TableName() string { return "video_social_accounts" }
+
+// ScrapingRun tracks a single scraping execution for a social account.
+type ScrapingRun struct {
+	ID              uint      `gorm:"primaryKey" json:"id"`
+	SocialAccountID int       `json:"social_account_id"`
+	Platform        string    `gorm:"default:'instagram'" json:"platform"`
+	Status          string    `gorm:"default:'running'" json:"status"`
+	VideosFound     int       `gorm:"default:0" json:"videos_found"`
+	VideosNew       int       `gorm:"default:0" json:"videos_new"`
+	VideosSkipped   int       `gorm:"default:0" json:"videos_skipped"`
+	VideosFailed    int       `gorm:"default:0" json:"videos_failed"`
+	ErrorLog        *string   `json:"error_log"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+func (ScrapingRun) TableName() string { return "video_scraping_runs" }
+
 type VideoQualityConfig struct {
 	Width, Height int
 	VideoBitrate  string
+	CRF           string // if non-empty, use quality-based encoding instead of fixed bitrate
 	MaxRate       string
 	BufSize       string
 	AudioBitrate  string
@@ -51,7 +85,7 @@ type VideoQualityConfig struct {
 var DefaultVideoQualities = map[string]VideoQualityConfig{
 	VideoQuality360p: {
 		Width: 640, Height: 360,
-		VideoBitrate: "500k", MaxRate: "550k", BufSize: "1000k",
+		CRF: "28", MaxRate: "500k", BufSize: "1000k",
 		AudioBitrate: "64k",
 	},
 	// VideoQuality720p: {

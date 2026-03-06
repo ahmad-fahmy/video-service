@@ -1,0 +1,3 @@
+# Netscape HTTP Cookie File placeholder — replace with real cookies
+# Generate from browser: copy Cookie header value from DevTools Network tab
+# then POST to /instagram/cookie with { "cookie": "<paste here>" }

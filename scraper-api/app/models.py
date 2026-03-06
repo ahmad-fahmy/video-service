@@ -1,0 +1,38 @@
+"""Pydantic request / response schemas."""
+from pydantic import BaseModel, HttpUrl, field_validator
+
+
+class MetadataRequest(BaseModel):
+    url: str
+    max_videos: int = 10
+
+    @field_validator("max_videos")
+    @classmethod
+    def clamp_max_videos(cls, v: int) -> int:
+        return max(1, min(v, 50))
+
+
+class MetadataResponse(BaseModel):
+    stdout: str
+    stderr: str
+    returncode: int
+
+
+class DownloadRequest(BaseModel):
+    source_id: str
+    source_url: str
+
+
+class DownloadResponse(BaseModel):
+    original_key: str
+    success: bool
+
+
+class CookieRequest(BaseModel):
+    cookie: str
+
+
+class CookieResponse(BaseModel):
+    success: bool
+    expires_at: str
+    user_id: str

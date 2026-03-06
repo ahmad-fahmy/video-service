@@ -2,6 +2,34 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  body {
+    @apply bg-[#f8fafc] text-[#1e293b] antialiased selection:bg-blue-100 selection:text-blue-900;
+  }
+}
+
+@layer components {
+  .glass {
+    @apply bg-white/80 backdrop-blur-xl border border-slate-200 shadow-sm;
+  }
+
+  .glass-hover {
+    @apply hover:bg-white hover:border-slate-300 transition-all duration-300;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border;
+  }
+
+  .btn-primary {
+    @apply bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl font-bold transition-all shadow-md shadow-blue-500/10 flex items-center gap-2 active:scale-95;
+  }
+
+  .card {
+    @apply bg-white border border-slate-200 p-6 rounded-2xl shadow-sm;
+  }
+}
+
 :root {
   --primary: 99 102 241;
   --secondary: 168 85 247;

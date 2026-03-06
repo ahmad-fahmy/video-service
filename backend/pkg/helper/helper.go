@@ -36,10 +36,18 @@ func DownloadFile(url, destPath string) error {
 func TranscodeMp4(inputPath, outputPath string, cfg domain.VideoQualityConfig) error {
 	vf := fmt.Sprintf("scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2", cfg.Width, cfg.Height, cfg.Width, cfg.Height)
 	args := []string{
-		"-i", inputPath, "-vf", vf, "-c:v", "libx264", "-b:v", cfg.VideoBitrate,
-		"-maxrate", cfg.MaxRate, "-bufsize", cfg.BufSize, "-c:a", "aac", "-b:a", cfg.AudioBitrate,
-		"-preset", "medium", "-profile:v", "high", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-y", outputPath,
+		"-i", inputPath, "-vf", vf, "-c:v", "libx264",
 	}
+	if cfg.CRF != "" {
+		args = append(args, "-crf", cfg.CRF, "-maxrate", cfg.MaxRate, "-bufsize", cfg.BufSize)
+	} else {
+		args = append(args, "-b:v", cfg.VideoBitrate, "-maxrate", cfg.MaxRate, "-bufsize", cfg.BufSize)
+	}
+	args = append(args,
+		"-c:a", "aac", "-b:a", cfg.AudioBitrate,
+		"-preset", "medium", "-profile:v", "high", "-pix_fmt", "yuv420p",
+		"-movflags", "+faststart", "-y", outputPath,
+	)
 	cmd := exec.Command("ffmpeg", args...)
 	return cmd.Run()
 }
