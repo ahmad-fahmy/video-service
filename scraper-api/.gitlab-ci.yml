@@ -15,6 +15,7 @@ workflow:
         VERSION: $CI_COMMIT_SHORT_SHA
         PIP_CACHE_DIR: $CI_PROJECT_DIR/.cache/pip
         VAULT_PATH: video-service/scraper/env
+        PORT: 7080
 
     - if: '$CI_COMMIT_BRANCH == "train"'
       variables:
@@ -22,6 +23,8 @@ workflow:
         SERVICE: scraper-api
         SERVICE_K8S_BE: scraper-api
         VERSION: $CI_COMMIT_SHORT_SHA
+        VAULT_PATH: video-service/scraper/env
+        PORT: 7080
 
 
     - if: $CI_COMMIT_TAG
@@ -30,6 +33,8 @@ workflow:
         SERVICE: scraper-api
         SERVICE_K8S_BE: scraper-api
         VERSION: $CI_COMMIT_TAG
+        PORT: 7080
+        VAULT_PATH: video-service/scraper/env
 
 stages:
   - Unit Test
@@ -144,7 +149,7 @@ Build-Stage:
   image: python:3.10
   script:
     - mkdir -p temp
-    - find . -mindepth 1 ! -path "./temp*" -exec cp -r --parents {} temp/ \;
+    - rsync -av scraper-api/ temp/
   needs:
     - Fetch-Secrets
   environment:
