@@ -45,7 +45,7 @@ stages:
   - Build
   - Deploy
   - Restart Service
-#####################################################################################################
+######################################################################################################
 Unit-test:
   stage: Unit Test
   image:
@@ -55,16 +55,16 @@ Unit-test:
     - go install github.com/jstemmer/go-junit-report/v2@latest
     - mockery --all --keeptree --dir=sdk --output=./sdk/mocks
     - mockery --all --keeptree --dir=globalshared --output=./globalshared/mocks
-    - mockery --all --keeptree --dir=./$SERVICE/internal --output=./$SERVICE/pkg/mocks --case underscore
-    - mockery --all --keeptree --dir=./$SERVICE/pkg --output=./$SERVICE/pkg/mocks --case underscore
-    - go test ./services/$SERVICE/... -cover -v -covermode=count -coverprofile=./$SERVICE/coverage.txt | go-junit-report > ./$SERVICE/test-report-$SERVICE.xml
-    - go tool cover -func=./$SERVICE/coverage.txt
+    - mockery --all --keeptree --dir=./$SERVICE/internal --output=$SERVICE/pkg/mocks --case underscore
+    - mockery --all --keeptree --dir=./$SERVICE/pkg --output=$SERVICE/pkg/mocks --case underscore
+    - go test ./services/$SERVICE/... -cover -v -covermode=count -coverprofile=$SERVICE/coverage.txt | go-junit-report > $SERVICE/test-report-$SERVICE.xml
+    - go tool cover -func=$SERVICE/coverage.txt
   artifacts:
     paths:
-      - ./$SERVICE/test-report-$SERVICE.xml
-      - ./$SERVICE/coverage.txt
+      - $SERVICE/test-report-$SERVICE.xml
+      - $SERVICE/coverage.txt
     reports:
-      junit: ./$SERVICE/test-report-$SERVICE.xml
+      junit: $SERVICE/test-report-$SERVICE.xml
   allow_failure: false
   rules:
     - if: $CI_COMMIT_BRANCH == 'staging'
