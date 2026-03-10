@@ -230,11 +230,11 @@ Deploy-Stage:
   script:
     - apt-get update && apt-get install -y openssh-client
     - eval $(ssh-agent -s)
-    - echo "$ssh_private_key" | tr -d '\r' > /tmp/private_key
+    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' > /tmp/private_key
     - chmod 600 /tmp/private_key
     - ssh-add /tmp/private_key
-    - scp -r -o StrictHostKeyChecking=no -i /tmp/private_key ./$SERVICE.tar.gz $ssh_user@$ssh_host:/home/webadmin/temp
-    - ssh -o StrictHostKeyChecking=no -i /tmp/private_key $ssh_user@$ssh_host "tar -xzf /home/webadmin/temp/$SERVICE.tar.gz -C /home/webadmin/video-service && rm /home/webadmin/temp/$SERVICE.tar.gz"
+    - scp -r -o StrictHostKeyChecking=no -i /tmp/private_key ./$SERVICE.tar.gz $SSH_USER@$SSH_HOST:/home/webadmin/temp
+    - ssh -o StrictHostKeyChecking=no -i /tmp/private_key $SSH_USER@$SSH_HOST "tar -xzf /home/webadmin/temp/$SERVICE.tar.gz -C /home/webadmin/video-service && rm /home/webadmin/temp/$SERVICE.tar.gz"
   needs:
     - Build-Stage
   environment:
@@ -271,11 +271,11 @@ Restart-Stage:
   script:
     - apt-get update && apt-get install -y openssh-client
     - eval $(ssh-agent -s)
-    - echo "$ssh_private_key" | tr -d '\r' > /tmp/private_key
+    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' > /tmp/private_key
     - chmod 600 /tmp/private_key
     - ssh-add /tmp/private_key
-    - ssh -o StrictHostKeyChecking=no -i /tmp/private_key $ssh_user@$ssh_host "sudo systemctl stop video-$SERVICE.service"
-    - ssh -o StrictHostKeyChecking=no -i /tmp/private_key $ssh_user@$ssh_host "sudo systemctl start video-$SERVICE.service"
+    - ssh -o StrictHostKeyChecking=no -i /tmp/private_key $SSH_USER@$SSH_HOST "sudo systemctl stop video-$SERVICE.service"
+    - ssh -o StrictHostKeyChecking=no -i /tmp/private_key $SSH_USER@$SSH_HOST "sudo systemctl start video-$SERVICE.service"
   needs:
     - Deploy-Stage
   environment:
