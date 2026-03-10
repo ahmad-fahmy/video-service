@@ -15,7 +15,7 @@ stages:
 video-backend-service:
   stage: triggers
   trigger:
-    include: ./backend/.gitlab-ci.yml
+    include: backend/.gitlab-ci.yml
     strategy: depend
   rules:
     - changes:
@@ -24,7 +24,7 @@ video-backend-service:
 video-scraper-service:
   stage: triggers
   trigger:
-    include: ./scraper/.gitlab-ci.yml
+    include: scraper/.gitlab-ci.yml
     strategy: depend
   rules:
     - changes:
