@@ -192,7 +192,7 @@ Deploy-Stage:
   script:
     - apt-get update && apt-get install -y openssh-client rsync
     - eval $(ssh-agent -s)
-    - echo "$ssh_private_key" | tr -d '\r' > /tmp/private_key
+    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' > /tmp/private_key
     - chmod 600 /tmp/private_key
     - ssh-add /tmp/private_key
     - rsync -avz -e "ssh -o StrictHostKeyChecking=no -i /tmp/private_key" temp/ $SSH_USER@$SSH_HOST:/home/webadmin/video-service/$SERVICE
