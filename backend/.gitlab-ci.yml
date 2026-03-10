@@ -86,8 +86,8 @@ Sonar-scanner_pr:
     paths:
       - .sonar/cache
   script:
-    "sonar-scanner -Dsonar.projectKey=$SERVICE \
-      -Dsonar.projectName=$SERVICE \
+    "sonar-scanner -Dsonar.projectKey=video-$SERVICE-service \
+      -Dsonar.projectName=video-$SERVICE-service \
       -Dsonar.sources=./$SERVICE \
       -Dsonar.exclusions=**/mocks/**,**/module.go,**/root_resolver.go,**/configs/configs.go,**/internal/service.go,**/migration/** \
       -Dsonar.test.inclusions=**/*_test.go \
@@ -116,8 +116,8 @@ Sonar-scanner_run:
     paths:
       - .sonar/cache
   script:
-    "sonar-scanner -Dsonar.projectKey=$SERVICE \
-      -Dsonar.projectName=$SERVICE \
+    "sonar-scanner -Dsonar.projectKey=video-$SERVICE-service \
+      -Dsonar.projectName=video-$SERVICE-service \
       -Dsonar.sources=./$SERVICE \
       -Dsonar.exclusions=**/mocks/**,**/module.go,**/root_resolver.go,**/configs/configs.go,**/internal/service.go,**/migration/** \
       -Dsonar.test.inclusions=**/*_test.go \
@@ -274,8 +274,8 @@ Restart-Stage:
     - echo "$ssh_private_key" | tr -d '\r' > /tmp/private_key
     - chmod 600 /tmp/private_key
     - ssh-add /tmp/private_key
-    - ssh -o StrictHostKeyChecking=no -i /tmp/private_key $ssh_user@$ssh_host "sudo systemctl stop $SERVICE.service"
-    - ssh -o StrictHostKeyChecking=no -i /tmp/private_key $ssh_user@$ssh_host "sudo systemctl start $SERVICE.service"
+    - ssh -o StrictHostKeyChecking=no -i /tmp/private_key $ssh_user@$ssh_host "sudo systemctl stop video-$SERVICE.service"
+    - ssh -o StrictHostKeyChecking=no -i /tmp/private_key $ssh_user@$ssh_host "sudo systemctl start video-$SERVICE.service"
   needs:
     - Deploy-Stage
   environment:
