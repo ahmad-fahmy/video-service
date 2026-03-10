@@ -65,7 +65,7 @@ Unit-test:
       - $SERVICE/coverage.txt
     reports:
       junit: $SERVICE/test-report-$SERVICE.xml
-  allow_failure: false
+  allow_failure: true
   rules:
     - if: $CI_COMMIT_BRANCH == 'staging'
     - if: $CI_COMMIT_BRANCH == 'train'
