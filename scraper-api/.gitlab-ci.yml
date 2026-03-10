@@ -1,0 +1,248 @@
+workflow:
+  rules:
+    - if: $PIPELINE_SOURCE == 'merge_request_event'
+      variables:
+        SERVICE: scraper-api
+
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      variables:
+        SERVICE: scraper-api
+
+    - if: '$CI_COMMIT_BRANCH == "staging"'
+      variables:
+        CI_ENVIRONMENT_NAME: "staging"
+        SERVICE: scraper-api
+        VERSION: $CI_COMMIT_SHORT_SHA
+        PIP_CACHE_DIR: $CI_PROJECT_DIR/.cache/pip
+        VENV_PATH: video-service/scraper/env
+
+    - if: '$CI_COMMIT_BRANCH == "train"'
+      variables:
+        CI_ENVIRONMENT_NAME: "train"
+        SERVICE: scraper-api
+        SERVICE_K8S_BE: scraper-api
+        VERSION: $CI_COMMIT_SHORT_SHA
+        VENV_PATH: video-service/scraper/env
+
+
+    - if: $CI_COMMIT_TAG
+      variables:
+        CI_ENVIRONMENT_NAME: "production"
+        SERVICE: scraper-api
+        SERVICE_K8S_BE: scraper-api
+        VERSION: $CI_COMMIT_TAG
+        VENV_PATH: video-service/scraper/env
+
+stages:
+  - Unit Test
+  - Code Review PR
+  - Code Review
+  - Pre Build
+  - Build
+  - Deploy
+  - Restart Service
+#####################################################################################################
+Unit-test:
+  stage: Unit Test
+  image: python:3.10
+  script:
+    - curl -LsSf https://astral.sh/uv/0.7.19/install.sh | sh
+    - pip install --upgrade pip
+    - uv sync --frozen
+    - pre-commit install
+    - pytest tests \
+        --junitxml=test-report-$SERVICE.xml \
+        --cov=src \
+        --cov-report=term \
+        --cov-report=xml:coverage.xml \
+        --cov-report=html:coverage-html
+  artifacts:
+    paths:
+      - test-report-$SERVICE.xml
+      - coverage.xml
+      - coverage-html/
+    reports:
+      junit: test-report-$SERVICE.xml
+  allow_failure: true
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "staging"'
+    - if: '$CI_COMMIT_BRANCH == "train"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$PIPELINE_SOURCE == "merge_request_event"'
+
+#####################################################################################################
+
+Sonar-scanner_pr:
+  stage: Code Review PR
+  image:
+    name: sonarsource/sonar-scanner-cli:latest
+    entrypoint: [""]
+  variables:
+    SONAR_PROJECT_BASE_DIR: "${CI_PROJECT_DIR}/scraper-api"
+    SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"
+    GIT_DEPTH: "0"
+  cache:
+    key: "${CI_JOB_NAME}"
+    paths:
+      - .sonar/cache
+  script:
+    "sonar-scanner -Dsonar.pullrequest.key=${CI_MERGE_REQUEST_IID} \
+      -Dsonar.pullrequest.branch=${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME} \
+      -Dsonar.pullrequest.base=${CI_MERGE_REQUEST_TARGET_BRANCH_NAME}"
+  needs:
+    - Unit-test
+  allow_failure: false
+  rules:
+    - if: $PIPELINE_SOURCE == 'merge_request_event' && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == 'staging' || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == 'train' || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == 'main'
+
+Sonar-scanner_run:
+  stage: Code Review
+  image:
+    name: sonarsource/sonar-scanner-cli:latest
+    entrypoint: [""]
+  variables:
+    SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"
+    SONAR_PROJECT_BASE_DIR: "${CI_PROJECT_DIR}/scraper-api"
+    GIT_DEPTH: "0"
+  cache:
+    key: "${CI_JOB_NAME}"
+    paths:
+      - .sonar/cache
+  script:
+    - sonar-scanner
+  needs:
+    - Unit-test
+  allow_failure: false
+  rules:
+    - if: $CI_COMMIT_BRANCH == 'staging'
+    - if: $CI_COMMIT_BRANCH == 'train'
+    - if: $CI_COMMIT_BRANCH == 'main'
+
+########################################################################################################
+Fetch-Secrets:
+  stage: Pre Build
+  image: hashicorp/vault:latest
+  script:
+    - echo "Fetching secrets from Vault..."
+    - vault login -method=userpass username=$VAULT_USERNAME password=$VAULT_PASSWORD
+    - apk add --no-cache jq # Install jq
+    - vault kv get -mount=$vault_mount -format=json $VAULT_PATH > secrets.json
+    - jq -r '.data.data | keys[] as $key | "\($key)=\(.[$key])"' secrets.json > env.template
+    - sed -i 's/TAGVERSION/'"$VERSION"'/g' env.template
+  environment:
+    name: $CI_ENVIRONMENT_NAME
+  artifacts:
+    paths:
+      - env.template
+  rules:
+      - if: $CI_COMMIT_BRANCH == 'staging'
+      - if: $CI_COMMIT_BRANCH == 'train'
+      - if: $CI_COMMIT_TAG
+        when: manual
+
+##########################################################################################################
+Build-Stage:
+  stage: Build
+  image: python:3.10
+  script:
+    - mkdir -p temp
+    - find . -mindepth 1 ! -path "./temp*" -exec cp -r --parents {} temp/ \;
+  needs:
+    - Fetch-Secrets
+  environment:
+    name: $CI_ENVIRONMENT_NAME
+  artifacts:
+    paths:
+      - temp/
+  rules:
+    - if: $CI_COMMIT_BRANCH == 'staging'
+
+build-k8s-be:
+  stage: Build
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
+  variables:
+    DOCKER_CONFIG: /kaniko/.docker/
+    DOCKER_REGISTRY: 712401498876.dkr.ecr.ap-southeast-3.amazonaws.com
+    IMAGE_NAME: $SERVICE_K8S_BE
+  script:
+    - mkdir -p /kaniko/.docker
+    - mv env.template .env
+    - echo "{\"credsStore\":\"ecr-login\"}" > /kaniko/.docker/config.json
+    - >-
+      /kaniko/executor
+      --context "${CI_PROJECT_DIR}"
+      --dockerfile "${CI_PROJECT_DIR}/Dockerfile-be"
+      --destination "${DOCKER_REGISTRY}/${CI_ENVIRONMENT_NAME}/${IMAGE_NAME}:${VERSION}"
+      --snapshot-mode=redo
+      --use-new-run
+      --cache=false
+  needs:
+    - Build-Migration
+  environment:
+    name: $CI_ENVIRONMENT_NAME
+  rules:
+    - if: $CI_COMMIT_BRANCH == 'train'
+    - if: $CI_COMMIT_TAG
+
+#####################################################################################################
+
+Deploy-Stage:
+  stage: Deploy
+  image: ubuntu:latest
+  script:
+    - apt-get update && apt-get install -y openssh-client rsync
+    - eval $(ssh-agent -s)
+    - echo "$ssh_private_key" | tr -d '\r' > /tmp/private_key
+    - chmod 600 /tmp/private_key
+    - ssh-add /tmp/private_key
+    - rsync -avz -e "ssh -o StrictHostKeyChecking=no -i /tmp/private_key" temp/ $SSH_USER@$SSH_HOST:/home/webadmin/$SERVICE
+    - ssh -o StrictHostKeyChecking=no -i /tmp/private_key $SSH_USER@$SSH_HOST "cd /home/webadmin/$SERVICE && ./deploy.sh"
+  needs:
+    - Build-Stage
+  environment:
+    name: $CI_ENVIRONMENT_NAME
+  rules:
+    - if: $CI_COMMIT_BRANCH == 'staging'
+
+
+deploy-train-be:
+  stage: Deploy
+  trigger:
+    project: 'eka-hospital/DevOps/k8s-manifest'
+    strategy: depend
+    forward:
+      pipeline_variables: true
+  needs:
+    - build-k8s-be
+    - build-k8s-fe
+  environment:
+    name: $CI_ENVIRONMENT_NAME
+  variables:
+    GITLAB_TOKEN: $CHILD_PROJECT_ACCESS_TOKEN
+    SERVICE: $SERVICE_K8S_BE
+    TAG: $CI_COMMIT_SHORT_SHA
+    ENVI: $CI_ENVIRONMENT_NAME
+  rules:
+    - if: $CI_COMMIT_BRANCH == 'train'
+
+deploy-prod-be:
+  stage: Deploy
+  trigger:
+    project: 'eka-hospital/DevOps/k8s-manifest'
+    strategy: depend
+    forward:
+      pipeline_variables: true
+  needs:
+    - build-k8s-be
+    - build-k8s-fe
+  environment:
+    name: $CI_ENVIRONMENT_NAME
+  variables:
+    GITLAB_TOKEN: $CHILD_PROJECT_ACCESS_TOKEN
+    SERVICE: $SERVICE_K8S_BE
+    TAG: $CI_COMMIT_TAG
+    ENVI: $CI_ENVIRONMENT_NAME
+  rules:
+    - if: $CI_COMMIT_TAG
