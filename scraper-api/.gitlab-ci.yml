@@ -78,7 +78,6 @@ Sonar-scanner_pr:
     name: sonarsource/sonar-scanner-cli:latest
     entrypoint: [""]
   variables:
-    SONAR_PROJECT_BASE_DIR: "${CI_PROJECT_DIR}/scraper-api"
     SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"
     GIT_DEPTH: "0"
   cache:
@@ -86,7 +85,9 @@ Sonar-scanner_pr:
     paths:
       - .sonar/cache
   script:
-    "sonar-scanner -Dsonar.pullrequest.key=${CI_MERGE_REQUEST_IID} \
+    "sonar-scanner \
+      -Dsonar.projectBaseDir=scraper-api \
+      -Dsonar.pullrequest.key=${CI_MERGE_REQUEST_IID} \
       -Dsonar.pullrequest.branch=${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME} \
       -Dsonar.pullrequest.base=${CI_MERGE_REQUEST_TARGET_BRANCH_NAME}"
   needs:
@@ -102,14 +103,13 @@ Sonar-scanner_run:
     entrypoint: [""]
   variables:
     SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"
-    SONAR_PROJECT_BASE_DIR: "${CI_PROJECT_DIR}/scraper-api"
     GIT_DEPTH: "0"
   cache:
     key: "${CI_JOB_NAME}"
     paths:
       - .sonar/cache
   script:
-    - sonar-scanner
+    - sonar-scanner -Dsonar.projectBaseDir=scraper-api 
   needs:
     - Unit-test
   allow_failure: false
