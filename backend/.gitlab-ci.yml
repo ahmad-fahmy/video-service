@@ -274,8 +274,8 @@ Restart-Stage:
     - echo "$SSH_PRIVATE_KEY" | tr -d '\r' > /tmp/private_key
     - chmod 600 /tmp/private_key
     - ssh-add /tmp/private_key
-    - ssh -o StrictHostKeyChecking=no -i /tmp/private_key $SSH_USER@$SSH_HOST "sudo systemctl stop video-$SERVICE.service"
-    - ssh -o StrictHostKeyChecking=no -i /tmp/private_key $SSH_USER@$SSH_HOST "sudo systemctl start video-$SERVICE.service"
+    - ssh -o StrictHostKeyChecking=no -i /tmp/private_key $SSH_USER@$SSH_HOST "sudo systemctl stop video-$SERVICE-service"
+    - ssh -o StrictHostKeyChecking=no -i /tmp/private_key $SSH_USER@$SSH_HOST "sudo systemctl start video-$SERVICE-service"
   needs:
     - Deploy-Stage
   environment:
