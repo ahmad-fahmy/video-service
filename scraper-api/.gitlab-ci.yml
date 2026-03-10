@@ -149,7 +149,7 @@ Build-Stage:
   image: python:3.10
   script:
     - mkdir -p temp
-    - rsync -av scraper-api/ temp/
+    - cp -r scraper-api/. temp/
   needs:
     - Fetch-Secrets
   environment:
