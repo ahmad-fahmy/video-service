@@ -57,7 +57,7 @@ Unit-test:
     - mockery --all --keeptree --dir=globalshared --output=./globalshared/mocks
     - mockery --all --keeptree --dir=./$SERVICE/internal --output=$SERVICE/pkg/mocks --case underscore
     - mockery --all --keeptree --dir=./$SERVICE/pkg --output=$SERVICE/pkg/mocks --case underscore
-    - go test ./services/$SERVICE/... -cover -v -covermode=count -coverprofile=$SERVICE/coverage.txt | go-junit-report > $SERVICE/test-report-$SERVICE.xml
+    - go test ./$SERVICE/... -cover -v -covermode=count -coverprofile=$SERVICE/coverage.txt | go-junit-report > $SERVICE/test-report-$SERVICE.xml
     - go tool cover -func=$SERVICE/coverage.txt
   artifacts:
     paths:
