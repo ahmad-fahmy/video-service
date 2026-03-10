@@ -14,7 +14,7 @@ workflow:
         SERVICE: scraper-api
         VERSION: $CI_COMMIT_SHORT_SHA
         PIP_CACHE_DIR: $CI_PROJECT_DIR/.cache/pip
-        VENV_PATH: video-service/scraper/env
+        VAULT_PATH: video-service/scraper/env
 
     - if: '$CI_COMMIT_BRANCH == "train"'
       variables:
@@ -22,7 +22,6 @@ workflow:
         SERVICE: scraper-api
         SERVICE_K8S_BE: scraper-api
         VERSION: $CI_COMMIT_SHORT_SHA
-        VENV_PATH: video-service/scraper/env
 
 
     - if: $CI_COMMIT_TAG
@@ -31,7 +30,6 @@ workflow:
         SERVICE: scraper-api
         SERVICE_K8S_BE: scraper-api
         VERSION: $CI_COMMIT_TAG
-        VENV_PATH: video-service/scraper/env
 
 stages:
   - Unit Test
