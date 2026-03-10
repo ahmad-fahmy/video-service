@@ -28,4 +28,4 @@ video-scraper-service:
     strategy: depend
   rules:
     - changes:
-      - scraper/**/*
+      - scraper-api/**/*
