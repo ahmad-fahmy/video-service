@@ -179,7 +179,7 @@ build-k8s-be:
       --use-new-run
       --cache=false
   needs:
-    - Build-Migration
+    - Fetch-Secrets
   environment:
     name: $CI_ENVIRONMENT_NAME
   rules:
@@ -197,8 +197,8 @@ Deploy-Stage:
     - echo "$ssh_private_key" | tr -d '\r' > /tmp/private_key
     - chmod 600 /tmp/private_key
     - ssh-add /tmp/private_key
-    - rsync -avz -e "ssh -o StrictHostKeyChecking=no -i /tmp/private_key" temp/ $SSH_USER@$SSH_HOST:/home/webadmin/$SERVICE
-    - ssh -o StrictHostKeyChecking=no -i /tmp/private_key $SSH_USER@$SSH_HOST "cd /home/webadmin/$SERVICE && ./deploy.sh"
+    - rsync -avz -e "ssh -o StrictHostKeyChecking=no -i /tmp/private_key" temp/ $SSH_USER@$SSH_HOST:/home/webadmin/video-service/$SERVICE
+    - ssh -o StrictHostKeyChecking=no -i /tmp/private_key $SSH_USER@$SSH_HOST "cd /home/webadmin/video-service/$SERVICE && ./deploy.sh"
   needs:
     - Build-Stage
   environment:
@@ -206,8 +206,7 @@ Deploy-Stage:
   rules:
     - if: $CI_COMMIT_BRANCH == 'staging'
 
-
-deploy-train-be:
+deploy-k8s:
   stage: Deploy
   trigger:
     project: 'eka-hospital/DevOps/k8s-manifest'
@@ -216,27 +215,6 @@ deploy-train-be:
       pipeline_variables: true
   needs:
     - build-k8s-be
-    - build-k8s-fe
-  environment:
-    name: $CI_ENVIRONMENT_NAME
-  variables:
-    GITLAB_TOKEN: $CHILD_PROJECT_ACCESS_TOKEN
-    SERVICE: $SERVICE_K8S_BE
-    TAG: $CI_COMMIT_SHORT_SHA
-    ENVI: $CI_ENVIRONMENT_NAME
-  rules:
-    - if: $CI_COMMIT_BRANCH == 'train'
-
-deploy-prod-be:
-  stage: Deploy
-  trigger:
-    project: 'eka-hospital/DevOps/k8s-manifest'
-    strategy: depend
-    forward:
-      pipeline_variables: true
-  needs:
-    - build-k8s-be
-    - build-k8s-fe
   environment:
     name: $CI_ENVIRONMENT_NAME
   variables:
@@ -246,3 +224,4 @@ deploy-prod-be:
     ENVI: $CI_ENVIRONMENT_NAME
   rules:
     - if: $CI_COMMIT_TAG
+    - if: $CI_COMMIT_BRANCH == 'train'
