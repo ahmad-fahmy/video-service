@@ -19,7 +19,7 @@ video-backend-service:
     strategy: depend
   rules:
     - changes:
-      - ./backend/**/*
+      - backend/**/*
 
 video-scraper-service:
   stage: triggers
@@ -28,4 +28,4 @@ video-scraper-service:
     strategy: depend
   rules:
     - changes:
-      - ./scraper/**/*
+      - scraper/**/*
