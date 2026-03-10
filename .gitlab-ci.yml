@@ -24,7 +24,7 @@ video-backend-service:
 video-scraper-service:
   stage: triggers
   trigger:
-    include: scraper/.gitlab-ci.yml
+    include: scraper-api/.gitlab-ci.yml
     strategy: depend
   rules:
     - changes:
