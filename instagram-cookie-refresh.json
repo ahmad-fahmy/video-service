@@ -1,0 +1,204 @@
+{
+  "name": "VideoReel — Refresh Instagram Cookie [scr]",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Refresh Instagram Cookie",
+        "formDescription": "Paste cookie string dari browser DevTools (Network → request ke instagram.com → Request Headers → cookie:)",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Instagram Cookie",
+              "fieldType": "textarea",
+              "placeholder": "sessionid=xxx; csrftoken=yyy; ds_user_id=zzz; ...",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-form-trigger",
+      "name": "Form: Input Cookie",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "instagram-cookie-form"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://devapi.ekahospital.com/vega/video-service/scraper/instagram/cookie",
+        "sendBody": true,
+        "contentType": "json",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "cookie",
+              "value": "={{ $json['Instagram Cookie'] }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "node-apply-cookie",
+      "name": "Apply Cookie",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "check-success",
+              "leftValue": "={{ $json.success }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-check-result",
+      "name": "Check Result",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-status",
+              "name": "status",
+              "value": "✅ Cookie berhasil diperbarui!",
+              "type": "string"
+            },
+            {
+              "id": "assign-userid",
+              "name": "user_id",
+              "value": "={{ $json.user_id }}",
+              "type": "string"
+            },
+            {
+              "id": "assign-note",
+              "name": "note",
+              "value": "/cookies/instagram.txt sudah diperbarui. Scraping Instagram siap dijalankan.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-success",
+      "name": "✅ Sukses",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        700,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-error-status",
+              "name": "status",
+              "value": "❌ Gagal memperbarui cookie",
+              "type": "string"
+            },
+            {
+              "id": "assign-error-msg",
+              "name": "error",
+              "value": "={{ $json.error || 'Unknown error' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-error",
+      "name": "❌ Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        700,
+        420
+      ]
+    }
+  ],
+  "connections": {
+    "Form: Input Cookie": {
+      "main": [
+        [
+          {
+            "node": "Apply Cookie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Cookie": {
+      "main": [
+        [
+          {
+            "node": "Check Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Result": {
+      "main": [
+        [
+          {
+            "node": "✅ Sukses",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "❌ Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2026-01-01T00:00:00.000Z",
+  "versionId": "cookie-refresh-v3"
+}

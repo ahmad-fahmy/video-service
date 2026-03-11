@@ -85,12 +85,17 @@ def yt_dlp_cookies_args(settings: Settings) -> list[str]:
 
 _IG_HEADERS_BASE = {
     "X-IG-App-ID": "936619743392459",
+    "X-ASBD-ID": "129660",
+    "X-IG-WWW-Claim": "0",
     "X-Requested-With": "XMLHttpRequest",
     "Referer": "https://www.instagram.com/",
     "User-Agent": (
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
     ),
+    "Sec-Ch-Ua": '"Not?A_Brand";v="99", "Chromium";v="134", "Google Chrome";v="134"',
+    "Sec-Ch-Ua-Mobile": "?0",
+    "Sec-Ch-Ua-Platform": '"macOS"',
 }
 
 
