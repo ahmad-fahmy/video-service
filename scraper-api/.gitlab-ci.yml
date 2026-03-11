@@ -201,7 +201,7 @@ Deploy-Stage:
     - chmod 600 /tmp/private_key
     - ssh-add /tmp/private_key
     - rsync -avz -e "ssh -o StrictHostKeyChecking=no -i /tmp/private_key" temp/ $SSH_USER@$SSH_HOST:/home/webadmin/video-service/$SERVICE
-    - ssh -o StrictHostKeyChecking=no -i /tmp/private_key $SSH_USER@$SSH_HOST "cd /home/webadmin/video-service/$SERVICE && ./deploy.sh"
+    - ssh -o StrictHostKeyChecking=no -i /tmp/private_key $SSH_USER@$SSH_HOST "cd /home/webadmin/video-service/$SERVICE && chmod +x ./deploy.sh && chmod 755 ./deploy.sh && ./deploy.sh"
   needs:
     - Build-Stage
   environment:
