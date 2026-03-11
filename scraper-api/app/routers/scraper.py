@@ -1,5 +1,6 @@
 """Scraper router — /metadata and /download endpoints."""
 import os
+import glob
 import subprocess
 from typing import Annotated
 
@@ -58,14 +59,13 @@ def download(body: DownloadRequest, settings: SettingsDep) -> DownloadResponse:
         raise HTTPException(status_code=400, detail="source_id and source_url are required")
 
     os.makedirs(settings.download_dir, exist_ok=True)
-    download_path = os.path.join(settings.download_dir, f"{body.source_id}.mp4")
-    original_key = f"public/videos/originals/{body.source_id}.mp4"
+    download_template = os.path.join(settings.download_dir, f"{body.source_id}.%(ext)s")
     cookies = ig_service.yt_dlp_cookies_args(settings)
 
     print(f"[download] start: {body.source_id}", flush=True)
     try:
         result = subprocess.run(
-            ["yt-dlp", "-f", _IG_FORMAT, *_YT_DLP_DOWNLOAD_FLAGS, *cookies, "-o", download_path, body.source_url],
+            ["yt-dlp", "-f", _IG_FORMAT, *_YT_DLP_DOWNLOAD_FLAGS, *cookies, "-o", download_template, body.source_url],
             capture_output=True,
             timeout=580,
         )
@@ -75,8 +75,19 @@ def download(body: DownloadRequest, settings: SettingsDep) -> DownloadResponse:
             print(f"[download] yt-dlp failed: {err[:500]}", flush=True)
             raise HTTPException(status_code=500, detail=f"yt-dlp failed: {err[:300]}")
 
+        # Find the actual file downloaded by yt-dlp
+        downloaded_files = glob.glob(os.path.join(settings.download_dir, f"{body.source_id}.*"))
+        if not downloaded_files:
+            print(f"[download] no file found for {body.source_id}", flush=True)
+            raise HTTPException(status_code=500, detail=f"No file was downloaded for {body.source_id}")
+
+        actual_download_path = downloaded_files[0]
+        
+        # Force the S3 key to use .mp4 extension regardless of local file extension
+        original_key = f"public/videos/originals/{body.source_id}.mp4"
+
         print(f"[download] uploading to S3: {original_key}", flush=True)
-        storage_service.upload_file(download_path, original_key, settings)
+        storage_service.upload_file(actual_download_path, original_key, settings)
         
         # https://{bucket}.s3.{region}.amazonaws.com/{key}
         full_url = f"https://{settings.s3_bucket}.s3.{settings.s3_region}.amazonaws.com/{original_key}"
@@ -93,7 +104,10 @@ def download(body: DownloadRequest, settings: SettingsDep) -> DownloadResponse:
         print(f"[download] exception: {exc}", flush=True)
         raise HTTPException(status_code=500, detail=str(exc))
     finally:
-        try:
-            os.remove(download_path)
-        except OSError:
-            pass
+        for path in glob.glob(os.path.join(settings.download_dir, f"{body.source_id}.*")):
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+
+
