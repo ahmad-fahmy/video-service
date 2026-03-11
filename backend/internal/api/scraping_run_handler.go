@@ -57,9 +57,10 @@ func (h *ScrapingRunHandler) Create(c echo.Context) error {
 
 	run, err := h.uc.Create(req.SocialAccountID)
 	if err != nil {
-		return c.JSON(http.StatusInternalServerError, echo.Map{"error": "create failed"})
+		return helper.JSONResponse(c, http.StatusInternalServerError, "create failed", nil)
 	}
-	return c.JSON(http.StatusCreated, echo.Map{"id": run.ID})
+
+	return helper.JSONResponse(c, http.StatusCreated, "success", run)
 }
 
 // Update godoc
@@ -76,12 +77,12 @@ func (h *ScrapingRunHandler) Update(c echo.Context) error {
 	found, err := h.uc.Update(id, req)
 	if err != nil {
 		if usecase.IsNoFields(err) {
-			return c.JSON(http.StatusBadRequest, echo.Map{"error": "no fields to update"})
+			return helper.JSONResponse(c, http.StatusBadRequest, "no fields to update", nil)
 		}
-		return c.JSON(http.StatusInternalServerError, echo.Map{"error": "update failed"})
+		return helper.JSONResponse(c, http.StatusInternalServerError, "update failed", nil)
 	}
 	if !found {
-		return c.JSON(http.StatusNotFound, echo.Map{"error": "scraping run not found"})
+		return helper.JSONResponse(c, http.StatusNotFound, "scraping run not found", nil)
 	}
-	return c.JSON(http.StatusOK, echo.Map{"message": "updated"})
+	return helper.JSONResponse(c, http.StatusOK, "updated", nil)
 }

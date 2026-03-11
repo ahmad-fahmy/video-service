@@ -68,9 +68,9 @@ func (h *SocialAccountHandler) Create(c echo.Context) error {
 
 	account, err := h.uc.Create(req.Platform, req.AccountURL, req.AccountHandle, req.MaxVideos, req.ScrapeIntervalHours)
 	if err != nil {
-		return c.JSON(http.StatusInternalServerError, echo.Map{"error": "create failed"})
+		return helper.JSONResponse(c, http.StatusInternalServerError, "create failed", nil)
 	}
-	return c.JSON(http.StatusCreated, account)
+	return helper.JSONResponse(c, http.StatusCreated, "success", account)
 }
 
 // Update godoc
@@ -81,17 +81,17 @@ func (h *SocialAccountHandler) Update(c echo.Context) error {
 
 	var req usecase.UpdateSocialAccountRequest
 	if err := c.Bind(&req); err != nil {
-		return c.JSON(http.StatusBadRequest, echo.Map{"error": err.Error()})
+		return helper.JSONResponse(c, http.StatusBadRequest, err.Error(), nil)
 	}
 
 	found, err := h.uc.Update(id, req)
 	if err != nil {
-		return c.JSON(http.StatusInternalServerError, echo.Map{"error": "update failed"})
+		return helper.JSONResponse(c, http.StatusInternalServerError, "update failed", nil)
 	}
 	if !found {
-		return c.JSON(http.StatusNotFound, echo.Map{"error": "social account not found"})
+		return helper.JSONResponse(c, http.StatusNotFound, "social account not found", nil)
 	}
-	return c.JSON(http.StatusOK, echo.Map{"message": "updated"})
+	return helper.JSONResponse(c, http.StatusOK, "updated", nil)
 }
 
 // Delete godoc
