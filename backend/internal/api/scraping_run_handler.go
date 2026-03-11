@@ -1,9 +1,12 @@
 package api
 
 import (
+	"math"
 	"net/http"
+	"strconv"
 
 	"video-service/internal/usecase"
+	"video-service/pkg/helper"
 
 	"github.com/labstack/echo/v4"
 )
@@ -20,11 +23,22 @@ func NewScrapingRunHandler(uc *usecase.ScrapingRunUsecase) *ScrapingRunHandler {
 // List godoc
 // GET /api/scraping-runs
 func (h *ScrapingRunHandler) List(c echo.Context) error {
-	runs, err := h.uc.List()
-	if err != nil {
-		return c.JSON(http.StatusInternalServerError, echo.Map{"error": "query failed"})
+	page, _ := strconv.Atoi(c.QueryParam("page"))
+	if page <= 0 {
+		page = 1
 	}
-	return c.JSON(http.StatusOK, echo.Map{"runs": runs})
+	limit, _ := strconv.Atoi(c.QueryParam("perPage"))
+	if limit <= 0 {
+		limit = 10
+	}
+
+	runs, total, err := h.uc.List(page, limit)
+	if err != nil {
+		return helper.JSONResponse(c, http.StatusInternalServerError, "query failed", nil)
+	}
+
+	maxPage := int(math.Ceil(float64(total) / float64(limit)))
+	return helper.JSONPaginationResponse(c, http.StatusOK, "success", runs, page, limit, maxPage, total)
 }
 
 // Create godoc

@@ -14,17 +14,23 @@ func NewScrapingRunUsecase() *ScrapingRunUsecase {
 	return &ScrapingRunUsecase{}
 }
 
-// List returns scraping runs sorted by created_at desc.
-func (u *ScrapingRunUsecase) List() ([]domain.ScrapingRun, error) {
+// List returns scraping runs with pagination.
+func (u *ScrapingRunUsecase) List(page, limit int) ([]domain.ScrapingRun, int64, error) {
 	var runs []domain.ScrapingRun
-	err := config.DB.Order("created_at desc").Limit(100).Find(&runs).Error
+	var total int64
+
+	db := config.DB.Model(&domain.ScrapingRun{})
+	db.Count(&total)
+
+	offset := (page - 1) * limit
+	err := db.Order("created_at desc").Offset(offset).Limit(limit).Find(&runs).Error
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if runs == nil {
 		runs = []domain.ScrapingRun{}
 	}
-	return runs, nil
+	return runs, total, nil
 }
 
 // Create inserts a new video_scraping_runs row with status 'running'.

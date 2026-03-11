@@ -11,6 +11,7 @@ import (
 	"video-service/internal/domain"
 	"video-service/internal/usecase"
 	"video-service/internal/worker"
+	"video-service/pkg/helper"
 
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
@@ -74,15 +75,8 @@ func handleListJobs(c echo.Context) error {
 	offset := (page - 1) * limit
 	db.Order("created_at desc").Offset(offset).Limit(limit).Find(&jobs)
 
-	return c.JSON(http.StatusOK, echo.Map{
-		"data": jobs,
-		"meta": echo.Map{
-			"total":     total,
-			"page":      page,
-			"limit":     limit,
-			"last_page": int(math.Ceil(float64(total) / float64(limit))),
-		},
-	})
+	maxPage := int(math.Ceil(float64(total) / float64(limit)))
+	return helper.JSONPaginationResponse(c, http.StatusOK, "success", jobs, page, limit, maxPage, total)
 }
 
 func handleRetryJob(c echo.Context) error {

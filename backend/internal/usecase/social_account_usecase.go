@@ -33,17 +33,23 @@ func (u *SocialAccountUsecase) GetPending() ([]domain.SocialAccount, error) {
 	return accounts, nil
 }
 
-// List returns all social accounts.
-func (u *SocialAccountUsecase) List() ([]domain.SocialAccount, error) {
+// List returns social accounts with pagination.
+func (u *SocialAccountUsecase) List(page, limit int) ([]domain.SocialAccount, int64, error) {
 	var accounts []domain.SocialAccount
-	err := config.DB.Order("created_at desc").Find(&accounts).Error
+	var total int64
+
+	db := config.DB.Model(&domain.SocialAccount{})
+	db.Count(&total)
+
+	offset := (page - 1) * limit
+	err := db.Order("created_at desc").Offset(offset).Limit(limit).Find(&accounts).Error
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if accounts == nil {
 		accounts = []domain.SocialAccount{}
 	}
-	return accounts, nil
+	return accounts, total, nil
 }
 
 // Create inserts a new social account.

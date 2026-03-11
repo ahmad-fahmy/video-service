@@ -1,9 +1,12 @@
 package api
 
 import (
+	"math"
 	"net/http"
+	"strconv"
 
 	"video-service/internal/usecase"
+	"video-service/pkg/helper"
 
 	"github.com/labstack/echo/v4"
 )
@@ -20,11 +23,22 @@ func NewSocialAccountHandler(uc *usecase.SocialAccountUsecase) *SocialAccountHan
 // GetAll godoc
 // GET /api/social-accounts
 func (h *SocialAccountHandler) GetAll(c echo.Context) error {
-	accounts, err := h.uc.List()
-	if err != nil {
-		return c.JSON(http.StatusInternalServerError, echo.Map{"error": "query failed"})
+	page, _ := strconv.Atoi(c.QueryParam("page"))
+	if page <= 0 {
+		page = 1
 	}
-	return c.JSON(http.StatusOK, echo.Map{"accounts": accounts})
+	limit, _ := strconv.Atoi(c.QueryParam("perPage"))
+	if limit <= 0 {
+		limit = 10
+	}
+
+	accounts, total, err := h.uc.List(page, limit)
+	if err != nil {
+		return helper.JSONResponse(c, http.StatusInternalServerError, "query failed", nil)
+	}
+
+	maxPage := int(math.Ceil(float64(total) / float64(limit)))
+	return helper.JSONPaginationResponse(c, http.StatusOK, "success", accounts, page, limit, maxPage, total)
 }
 
 // GetPending godoc
@@ -33,9 +47,9 @@ func (h *SocialAccountHandler) GetAll(c echo.Context) error {
 func (h *SocialAccountHandler) GetPending(c echo.Context) error {
 	accounts, err := h.uc.GetPending()
 	if err != nil {
-		return c.JSON(http.StatusInternalServerError, echo.Map{"error": "query failed"})
+		return helper.JSONResponse(c, http.StatusInternalServerError, "query failed", nil)
 	}
-	return c.JSON(http.StatusOK, echo.Map{"accounts": accounts})
+	return helper.JSONResponse(c, http.StatusOK, "success", accounts)
 }
 
 // Create godoc
