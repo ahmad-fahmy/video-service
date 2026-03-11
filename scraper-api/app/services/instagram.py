@@ -1,10 +1,11 @@
 """Instagram service — cookie management and reel metadata fetching."""
 import json
 import os
+import subprocess
 import time
 from urllib.parse import urlparse, unquote
 
-import requests
+from curl_cffi import requests
 
 from app.config import Settings
 
@@ -101,7 +102,8 @@ _IG_HEADERS_BASE = {
 
 def fetch_reels_metadata(url: str, max_videos: int, settings: Settings) -> dict:
     """
-    Fetch Instagram reels for a user profile via Instagram's internal web API.
+    Fetch Instagram reels for a user profile via Instagram's internal web API
+    using curl_cffi to bypass TLS fingerprinting (HTTP 429 Too Many Requests).
 
     Returns:
         dict with keys: stdout (JSONL string), stderr (str), returncode (int)
@@ -120,7 +122,7 @@ def fetch_reels_metadata(url: str, max_videos: int, settings: Settings) -> dict:
     path_parts = [p for p in parsed.path.split("/") if p and p not in ("reels", "tv", "tagged")]
     username = path_parts[0].lstrip("@") if path_parts else ""
 
-    print(f"[instagram] fetching reels for @{username} (max={max_videos})", flush=True)
+    print(f"[instagram] fetching reels for @{username} (max={max_videos}) via curl_cffi", flush=True)
 
     headers = {**_IG_HEADERS_BASE, "X-CSRFToken": cookies.get("csrftoken", "")}
 
@@ -131,8 +133,12 @@ def fetch_reels_metadata(url: str, max_videos: int, settings: Settings) -> dict:
             headers=headers,
             cookies=cookies,
             timeout=30,
+            impersonate="chrome110",
         )
-        resp.raise_for_status()
+        if resp.status_code != 200:
+            msg = f"HTTP {resp.status_code} on web_profile_info: {resp.text[:200]}"
+            print(f"[instagram] {msg}", flush=True)
+            return {"stdout": "", "stderr": msg, "returncode": 1}
 
         user_id = resp.json().get("data", {}).get("user", {}).get("id", "")
         if not user_id:
@@ -151,8 +157,12 @@ def fetch_reels_metadata(url: str, max_videos: int, settings: Settings) -> dict:
             headers={**headers, "Content-Type": "application/x-www-form-urlencoded"},
             cookies=cookies,
             timeout=30,
+            impersonate="chrome110",
         )
-        reels_resp.raise_for_status()
+        if reels_resp.status_code != 200:
+            msg = f"HTTP {reels_resp.status_code} on clips: {reels_resp.text[:200]}"
+            print(f"[instagram] {msg}", flush=True)
+            return {"stdout": "", "stderr": msg, "returncode": 1}
 
         items = reels_resp.json().get("items", [])
         lines: list[str] = []
@@ -180,10 +190,6 @@ def fetch_reels_metadata(url: str, max_videos: int, settings: Settings) -> dict:
         print(f"[instagram] found {len(lines)} reels", flush=True)
         return {"stdout": "\n".join(lines), "stderr": "", "returncode": 0}
 
-    except requests.HTTPError as exc:
-        msg = f"HTTP {exc.response.status_code}: {exc.response.text[:200]}"
-        print(f"[instagram] http error: {msg}", flush=True)
-        return {"stdout": "", "stderr": msg, "returncode": 1}
     except Exception as exc:
         msg = str(exc)
         print(f"[instagram] error: {msg}", flush=True)
