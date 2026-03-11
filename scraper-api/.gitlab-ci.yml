@@ -149,6 +149,7 @@ Build-Stage:
   image: python:3.10
   script:
     - mkdir -p temp
+    - cp env.template temp/.env
     - cp -r scraper-api/. temp/
   needs:
     - Fetch-Secrets
