@@ -20,10 +20,9 @@ router = APIRouter(tags=["scraper"])
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
-# yt-dlp format: best Instagram quality (native up to 1080p)
+# yt-dlp format: high quality Instagram Master videos (may include VP9)
 _IG_FORMAT = "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best"
 _YT_DLP_DOWNLOAD_FLAGS = [
-    "--format-sort", "vcodec:h264,res,acodec:m4a",
     "--merge-output-format", "mp4",
     "--no-playlist",
     "--no-warnings",
@@ -84,23 +83,44 @@ def download(body: DownloadRequest, settings: SettingsDep) -> DownloadResponse:
 
         actual_download_path = downloaded_files[0]
         
-        # Optimize for iOS AVPlayer (Streaming):
-        # yt-dlp merges files but puts the moov atom at the end, causing a black screen on iOS until fully loaded.
-        # This ffmpeg pass (copy) is instantaneous and moves the moov atom to the front (+faststart) without losing quality.
-        optimized_path = actual_download_path + ".opt.mp4"
-        print(f"[download] faststart optimizing {actual_download_path}", flush=True)
-        remux_result = subprocess.run([
-            "ffmpeg", "-i", actual_download_path,
-            "-c", "copy", "-movflags", "+faststart",
-            "-y", optimized_path
-        ], capture_output=True)
+        # --- iOS Compatibility Logic ---
+        # 1. Detect codec to see if it's VP9 or AV01 (unsupported natively in MP4 on iOS)
+        codec_check = subprocess.run([
+            "ffprobe", "-v", "error", "-select_streams", "v:0",
+            "-show_entries", "stream=codec_name", "-of", "default=noprint_wrappers=1:nokey=1",
+            actual_download_path
+        ], capture_output=True, text=True)
         
-        if remux_result.returncode == 0:
-            os.replace(optimized_path, actual_download_path)
+        codec_name = codec_check.stdout.strip().lower()
+        print(f"[download] detected codec: {codec_name}", flush=True)
+        
+        target_path = actual_download_path + ".final.mp4"
+        ffmpeg_cmd = ["ffmpeg", "-i", actual_download_path]
+        
+        if codec_name in ("vp9", "vp09", "av01"):
+            # Transcode to H.264 while keeping original resolution
+            print(f"[download] transcoding {codec_name} -> h264 for iOS compatibility", flush=True)
+            ffmpeg_cmd += [
+                "-c:v", "libx264", "-preset", "fast", "-crf", "22",
+                "-c:a", "copy", # Audio is usually AAC already
+                "-movflags", "+faststart"
+            ]
         else:
-            print(f"[download] ffmpeg faststart failed, ignoring: {remux_result.stderr.decode()[:200]}", flush=True)
+            # Just remux to move moov atom to front (faststart)
+            print("[download] applying faststart optimization (remux only)", flush=True)
+            ffmpeg_cmd += ["-c", "copy", "-movflags", "+faststart"]
             
-        # Force the S3 key to use .mp4 extension regardless of local file extension
+        ffmpeg_cmd += ["-y", target_path]
+        
+        remux_result = subprocess.run(ffmpeg_cmd, capture_output=True)
+        if remux_result.returncode == 0:
+            os.replace(target_path, actual_download_path)
+        else:
+            print(f"[download] ffmpeg processing failed: {remux_result.stderr.decode()[:200]}", flush=True)
+            
+        # -------------------------------
+        
+        # Force the S3 key to use .mp4 extension
         original_key = f"public/videos/originals/{body.source_id}.mp4"
 
         print(f"[download] uploading to S3: {original_key}", flush=True)
