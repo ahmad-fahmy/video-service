@@ -23,6 +23,7 @@ SettingsDep = Annotated[Settings, Depends(get_settings)]
 # yt-dlp format: best Instagram quality (native up to 1080p)
 _IG_FORMAT = "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best"
 _YT_DLP_DOWNLOAD_FLAGS = [
+    "--format-sort", "vcodec:h264,res,acodec:m4a",
     "--merge-output-format", "mp4",
     "--no-playlist",
     "--no-warnings",
