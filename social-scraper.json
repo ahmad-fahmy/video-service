@@ -1,15 +1,15 @@
 {
-  "name": "VideoReel — Social Media Scraper [scr]",
+  "name": "VideoReel \u2014 Social Media Scraper",
   "nodes": [
     {
       "parameters": {},
-      "id": "node-manual-trigger",
+      "id": "7908db74-5866-40e7-88e9-4467fa12582c",
       "name": "Manual Trigger",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        0,
-        400
+        -2640,
+        224
       ]
     },
     {
@@ -17,24 +17,22 @@
         "rule": {
           "interval": [
             {
-              "field": "hours",
-              "hoursInterval": 1
+              "field": "hours"
             }
           ]
         }
       },
-      "id": "node-schedule-trigger",
+      "id": "92815829-cb26-4c73-810c-2e482eb5df1a",
       "name": "Schedule (Tiap 1 Jam)",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.1,
       "position": [
-        0,
-        580
+        -2640,
+        400
       ]
     },
     {
       "parameters": {
-        "method": "GET",
         "url": "https://devapi.ekahospital.com/vega/video-service/backend/api/social-accounts/pending",
         "sendHeaders": true,
         "headerParameters": {
@@ -49,26 +47,26 @@
           "timeout": 30000
         }
       },
-      "id": "node-get-pending",
+      "id": "5afb33eb-7313-4da1-ab98-352ba82c6b6c",
       "name": "Get Pending Accounts",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        220,
-        490
+        -2416,
+        320
       ]
     },
     {
       "parameters": {
-        "jsCode": "// Ekstrak array accounts dari response API (standardized format)\n// Return satu item per account (n8n akan process masing-masing)\nconst accounts = $input.first().json.data || [];\n\nif (accounts.length === 0) {\n  // Return sentinel item agar flow tidak error\n  return [{ json: { _empty: true, message: 'Tidak ada account yang perlu di-scrape' } }];\n}\n\nconsole.log(`[Scraper] Ditemukan ${accounts.length} account pending scraping`);\n\nreturn accounts.map(account => ({\n  json: {\n    accountId: account.id,\n    platform: account.platform,\n    accountUrl: account.account_url,\n    accountHandle: account.account_handle,\n    maxVideos: account.max_videos || 10,\n    scrapeIntervalHours: account.scrape_interval_hours || 24,\n  }\n}));"
+        "jsCode": "// Ekstrak array accounts dari response API (standardized format)\n// Return satu item per account (n8n akan process masing-masing)\nconst accounts = $input.first().json.data || [];\n\nif (accounts.length === 0) {\n  // Return sentinel item agar flow tidak error\n  return [{ json: { _empty: true, message: 'Tidak ada account yang perlu di-scrape' } }];\n}\n\nconsole.log(`[Scraper] Ditemukan ${accounts.length} account pending scraping`);\n\nreturn accounts.map(account => ({\n  json: {\n    accountId: account.id,\n    platform: account.platform,\n    accountUrl: account.account_url,\n    accountHandle: account.account_handle,\n    maxVideos: account.max_videos || 10,\n    scrapeIntervalHours: account.scrape_interval_hours || 24,\n    videoOffset: account.video_offset || 0,\n  }\n}));"
       },
-      "id": "node-extract-accounts",
+      "id": "161d4e20-a104-4f5f-961b-746dbf7dedf6",
       "name": "Extract Accounts",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        440,
-        490
+        -2208,
+        320
       ]
     },
     {
@@ -94,13 +92,13 @@
         },
         "options": {}
       },
-      "id": "node-if-has-accounts",
+      "id": "f063187c-4c84-426a-b6b1-5a7eac73b1b8",
       "name": "IF: Ada Accounts?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        660,
-        490
+        -1984,
+        320
       ]
     },
     {
@@ -117,7 +115,6 @@
           ]
         },
         "sendBody": true,
-        "contentType": "json",
         "bodyParameters": {
           "parameters": [
             {
@@ -132,26 +129,26 @@
         },
         "options": {}
       },
-      "id": "node-create-run",
+      "id": "43ca1981-3a60-443c-863a-da27afea2374",
       "name": "Create Scraping Run",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        880,
-        380
+        -1760,
+        208
       ]
     },
     {
       "parameters": {
-        "jsCode": "// Gabungkan run_id dari Create Scraping Run (standardized format)\n// dengan account info dari item sebelumnya (pakai $('Extract Accounts'))\nconst runId = $input.first().json.data.id;\nconst accountItems = $('Extract Accounts').all();\n\n// Cari account yang matching dengan urutan item saat ini\n// (n8n processes items in order, jadi index bisa dipakai)\nconst idx = $input.context.currentRunIndex || 0;\nconst account = accountItems[idx] ? accountItems[idx].json : accountItems[0].json;\n\nreturn [{\n  json: {\n    runId,\n    accountId: account.accountId,\n    platform: account.platform,\n    accountUrl: account.accountUrl,\n    accountHandle: account.accountHandle,\n    maxVideos: account.maxVideos,\n  }\n}];"
+        "jsCode": "// Gabungkan run_id dari Create Scraping Run (standardized format)\n// dengan account info dari item sebelumnya (pakai $('Extract Accounts'))\nconst runId = $input.first().json.data.id;\nconst accountItems = $('Extract Accounts').all();\n\n// Cari account yang matching dengan urutan item saat ini\n// (n8n processes items in order, jadi index bisa dipakai)\nconst idx = $input.context.currentRunIndex || 0;\nconst account = accountItems[idx] ? accountItems[idx].json : accountItems[0].json;\n\nreturn [{\n  json: {\n    runId,\n    accountId: account.accountId,\n    platform: account.platform,\n    accountUrl: account.accountUrl,\n    accountHandle: account.accountHandle,\n    maxVideos: account.maxVideos,\n    videoOffset: account.videoOffset,\n  }\n}];"
       },
-      "id": "node-merge-run-context",
+      "id": "cd626ef1-eb08-4298-8f43-d58f458b5fd5",
       "name": "Merge Run Context",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1100,
-        380
+        -1536,
+        208
       ]
     },
     {
@@ -168,7 +165,6 @@
           ]
         },
         "sendBody": true,
-        "contentType": "json",
         "bodyParameters": {
           "parameters": [
             {
@@ -182,6 +178,10 @@
             {
               "name": "platform",
               "value": "={{ $json.platform }}"
+            },
+            {
+              "name": "video_offset",
+              "value": "={{ $json.videoOffset }}"
             }
           ]
         },
@@ -189,26 +189,26 @@
           "timeout": 130000
         }
       },
-      "id": "node-fetch-metadata",
+      "id": "e738f28d-a9c2-44fd-b1be-bf59f3ef7c49",
       "name": "Fetch Video Metadata (yt-dlp)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1320,
-        380
+        -1328,
+        208
       ]
     },
     {
       "parameters": {
         "jsCode": "// Parse JSONL output dari yt-dlp (satu JSON per baris)\n// Return satu item per video yang perlu di-check dedup\n\nconst input = $input.first().json;\nconst stdout = input.stdout || '';\nconst runId = $('Merge Run Context').first().json.runId;\nconst platform = $('Merge Run Context').first().json.platform;\nconst accountId = $('Merge Run Context').first().json.accountId;\n\nif (!stdout || stdout.trim() === '') {\n  console.log('[Scraper] yt-dlp output kosong');\n  return [{ json: { _empty: true, runId, platform, videosFound: 0 } }];\n}\n\n// Platform prefix untuk source_id\nconst prefixMap = { youtube: 'yt', instagram: 'ig', tiktok: 'tt' };\nconst prefix = prefixMap[platform] || platform.substring(0, 2);\n\nconst lines = stdout.trim().split('\\n').filter(l => l.trim() && !l.startsWith('{\"_error'));\nconst videos = [];\n\nfor (const line of lines) {\n  try {\n    const video = JSON.parse(line);\n    if (!video.id) continue;\n\n    const sourceId = `${prefix}_${video.id}`;\n    videos.push({\n      json: {\n        runId,\n        platform,\n        accountId,\n        sourceId,\n        rawId: video.id,\n        title: video.title || '',\n        caption: video.description || '',\n        hashtags: video.tags || [],\n        duration: video.duration || 0,\n        sourceUrl: video.webpage_url || video.url || `https://www.youtube.com/watch?v=${video.id}`,\n        thumbnailUrl: video.thumbnail || '',\n      }\n    });\n  } catch (e) {\n    console.log(`[Scraper] Skip baris invalid: ${e.message}`);\n  }\n}\n\nif (videos.length === 0) {\n  return [{ json: { _empty: true, runId, platform, videosFound: 0 } }];\n}\n\nconsole.log(`[Scraper] ${platform}: ditemukan ${videos.length} video dari yt-dlp`);\nreturn videos;"
       },
-      "id": "node-parse-videos",
+      "id": "7aab5f2f-74ff-4ea9-829f-7fec5b37f95a",
       "name": "Parse Video List",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1540,
-        380
+        -1104,
+        208
       ]
     },
     {
@@ -234,19 +234,18 @@
         },
         "options": {}
       },
-      "id": "node-if-has-videos",
+      "id": "1347d33d-fe02-4950-87c4-758f3b97dce8",
       "name": "IF: Ada Video?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        1760,
-        380
+        -880,
+        208
       ]
     },
     {
       "parameters": {
-        "method": "GET",
-        "url": "=https://devapi.ekahospital.com/vega/video-service/backend/api/videos?source_platform={{ $json.platform }}&source_id={{ $json.sourceId }}&limit=1",
+        "url": "=https://devapi.ekahospital.com/vega/portal/v1/videos?source_platform={{ $json.platform }}&source_id={{ $json.sourceId }}&limit=1",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -260,27 +259,26 @@
           "timeout": 10000
         }
       },
-      "id": "node-dedup-check",
+      "id": "fe3e2339-eba0-4a56-a86e-303d3f514e07",
       "name": "Dedup Check",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1980,
-        280
+        -656,
+        112
       ]
     },
     {
       "parameters": {
-        "mode": "runOnceForAllItems",
         "jsCode": "// Gabungkan dedup result dengan video info dari Parse Video List\nconst videoItems = $('Parse Video List').all();\n\nreturn $input.all().map((item, idx) => {\n  const total = item.json.meta?.pagination?.total || 0;\n  const videoCtx = videoItems[idx] ? videoItems[idx].json : {};\n  return {\n    json: {\n      ...videoCtx,\n      isNew: total === 0,\n      existingCount: total,\n    }\n  };\n});"
       },
-      "id": "node-check-new",
+      "id": "ea359299-0cf3-4652-bcc3-ac3ffbf63adb",
       "name": "Check Is New",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2200,
-        280
+        -448,
+        112
       ]
     },
     {
@@ -306,145 +304,48 @@
         },
         "options": {}
       },
-      "id": "node-if-new",
+      "id": "86e18963-39ae-45b5-be27-59dd2249c968",
       "name": "IF: Video Baru?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        2420,
-        280
-      ]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "https://devapi.ekahospital.com/vega/video-service/scraper/download",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "x-api-key",
-              "value": "b90O9tpaAwTuOlBUJjYmvIXH4zbwORIe"
-            }
-          ]
-        },
-        "sendBody": true,
-        "contentType": "json",
-        "bodyParameters": {
-          "parameters": [
-            {
-              "name": "source_id",
-              "value": "={{ $json.sourceId }}"
-            },
-            {
-              "name": "source_url",
-              "value": "={{ $json.sourceUrl }}"
-            }
-          ]
-        },
-        "options": {
-          "timeout": 620000,
-          "response": {
-            "response": {
-              "neverError": true
-            }
-          }
-        }
-      },
-      "onError": "continueRegularOutput",
-      "id": "node-download-upload",
-      "name": "Download & Upload ke MinIO",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        2640,
-        180
-      ]
-    },
-    {
-      "parameters": {
-        "mode": "runOnceForAllItems",
-        "jsCode": "// Process SEMUA download results (bukan hanya first())\n// allItems[i] = download result video ke-i\n// videoCtxItems[i] = metadata video ke-i dari 'IF: Video Baru?'\nconst allItems = $input.all();\nconst videoCtxItems = $('IF: Video Baru?').all();\n\nconsole.log(`[Prepare] total downloads: ${allItems.length}, video contexts: ${videoCtxItems.length}`);\n\nreturn allItems.map((item, idx) => {\n  const downloadResult = item.json;\n  const videoCtx = (videoCtxItems[idx] || {}).json || {};\n\n  if (!downloadResult.success || !downloadResult.original_key) {\n    const reason = downloadResult.error || 'unknown';\n    console.log(`[Prepare] skip idx=${idx} — download failed: ${reason}`);\n    return { json: { _skip: true, skipReason: reason } };\n  }\n\n  return {\n    json: {\n      originalKey: downloadResult.original_key,\n      title: videoCtx.title || '',\n      caption: videoCtx.caption || '',\n      source_platform: videoCtx.platform || '',\n      source_id: videoCtx.sourceId || '',\n      source_url: videoCtx.sourceUrl || '',\n      hashtags: videoCtx.hashtags || [],\n      duration_seconds: videoCtx.duration || 0,\n      thumbnail_url: videoCtx.thumbnailUrl || '',\n      scraped_at: new Date().toISOString(),\n      runId: videoCtx.runId || '',\n    }\n  };\n});"
-      },
-      "id": "node-prepare-ingest",
-      "name": "Prepare Ingest Payload",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        2860,
-        180
-      ]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "https://devapi.ekahospital.com/vega/video-service/backend/api/ingest",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "x-api-key",
-              "value": "b90O9tpaAwTuOlBUJjYmvIXH4zbwORIe"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ title: $json.title, caption: $json.caption, source_platform: $json.source_platform, source_id: $json.source_id, source_url: $json.source_url, original_key: $json.originalKey, thumbnail_url: $json.thumbnail_url, duration_seconds: $json.duration_seconds || 0, scraped_at: $json.scraped_at, hashtags: $json.hashtags || [] }) }}",
-        "options": {
-          "timeout": 30000,
-          "response": {
-            "response": {
-              "responseFormat": "json"
-            }
-          }
-        }
-      },
-      "id": "node-ingest",
-      "name": "POST /api/ingest",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        3080,
-        180
+        -224,
+        112
       ]
     },
     {
       "parameters": {},
-      "id": "node-skip-existing",
+      "id": "4e7d8489-946a-4f90-baa4-63d48615ba7c",
       "name": "Skip (Sudah Ada)",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        2640,
-        380
+        0,
+        208
       ]
     },
     {
-      "parameters": {
-        "mode": "append"
-      },
-      "id": "node-merge-results",
+      "parameters": {},
+      "id": "fb576a42-8c2d-4d9d-b6f2-c42e8c7e7c2f",
       "name": "Merge Results",
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3,
       "position": [
-        3300,
-        280
+        672,
+        112
       ]
     },
     {
       "parameters": {
-        "mode": "runOnceForAllItems",
-        "jsCode": "// runId & accountId selalu tersedia di Merge Run Context\nconst runCtx = $('Merge Run Context').first().json;\nconst runId   = runCtx.runId   || '';\nconst platform = runCtx.platform || '';\nconst accountId = runCtx.accountId || '';\n\nconst allItems = $input.all();\nlet videosNew     = 0;\nlet videosSkipped = 0;\nlet videosFailed  = 0;\n\nfor (const item of allItems) {\n  const j = item.json;\n  // standardized ingest response has data.id or data.video_id\n  if (j.data?.video_id || j.video_id) {\n    // Sukses ingest\n    videosNew++;\n  } else if (j._skip || j._empty) {\n    // Download gagal atau video sudah ada\n    if (j._skip) videosFailed++; else videosSkipped++;\n  } else {\n    videosSkipped++;\n  }\n}\n\nconst status = videosFailed > 0 && videosNew === 0 ? 'failed'\n             : videosFailed > 0 ? 'partial'\n             : 'completed';\n\nconsole.log(`[Scraper] Run ${runId}: new=${videosNew}, skipped=${videosSkipped}, failed=${videosFailed}, status=${status}`);\n\nreturn [{ json: { runId, accountId, platform, videosFound: allItems.length, videosNew, videosSkipped, videosFailed, status } }];"
+        "jsCode": "// runId & accountId selalu tersedia di Merge Run Context\nconst runCtx = $('Merge Run Context').first().json;\nconst runId   = runCtx.runId   || '';\nconst platform = runCtx.platform || '';\nconst videoOffset = runCtx.videoOffset || 0;\nconst accountId = runCtx.accountId || '';\n\nconst allItems = $input.all();\nlet videosNew     = 0;\nlet videosSkipped = 0;\nlet videosFailed  = 0;\n\nfor (const item of allItems) {\n  const j = item.json;\n  // standardized ingest response has data.id or data.video_id\n  if (j.data?.video_id || j.video_id) {\n    // Sukses ingest\n    videosNew++;\n  } else if (j._skip || j._empty) {\n    // Download gagal atau video sudah ada\n    if (j._skip) videosFailed++; else videosSkipped++;\n  } else {\n    videosSkipped++;\n  }\n}\n\nconst status = videosFailed > 0 && videosNew === 0 ? 'failed'\n             : videosFailed > 0 ? 'partial'\n             : 'completed';\n\nconsole.log(`[Scraper] Run ${runId}: new=${videosNew}, skipped=${videosSkipped}, failed=${videosFailed}, status=${status}`);\n\nconst newVideoOffset = videoOffset + videosNew;\n\nreturn [{ json: { runId, accountId, platform, videosFound: allItems.length, videosNew, videosSkipped, videosFailed, status, newVideoOffset } }];"
       },
-      "id": "node-aggregate",
+      "id": "666ff769-261c-4d0c-ae74-47d55d55e51f",
       "name": "Hitung Statistik",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3520,
-        280
+        880,
+        112
       ]
     },
     {
@@ -465,13 +366,13 @@
         "jsonBody": "={{ JSON.stringify({ status: $json.status, videos_found: $json.videosFound, videos_new: $json.videosNew, videos_skipped: $json.videosSkipped, videos_failed: $json.videosFailed }) }}",
         "options": {}
       },
-      "id": "node-update-run",
+      "id": "1db55bc2-ae42-4893-ae2d-fd80989dd163",
       "name": "Update Scraping Run",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3740,
-        280
+        1104,
+        112
       ]
     },
     {
@@ -488,24 +389,27 @@
           ]
         },
         "sendBody": true,
-        "contentType": "json",
         "bodyParameters": {
           "parameters": [
             {
               "name": "last_scraped_at",
               "value": "={{ new Date().toISOString() }}"
+            },
+            {
+              "name": "video_offset",
+              "value": "={{ $json.newVideoOffset }}"
             }
           ]
         },
         "options": {}
       },
-      "id": "node-update-account",
+      "id": "99baf9ed-cbcd-4cef-a630-55b66efd2cf4",
       "name": "Update last_scraped_at",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3960,
-        280
+        1328,
+        112
       ]
     },
     {
@@ -526,37 +430,37 @@
         "jsonBody": "{\"status\":\"completed\",\"videos_found\":0,\"videos_new\":0,\"videos_skipped\":0,\"videos_failed\":0}",
         "options": {}
       },
-      "id": "node-update-run-empty",
+      "id": "a9d0a10f-ed6d-42c1-b36e-5482821df988",
       "name": "Update Run (Empty)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1980,
-        540
+        -656,
+        368
       ]
     },
     {
       "parameters": {},
-      "id": "node-no-accounts",
+      "id": "e34f531d-6c3c-4a73-9247-e4e28365c514",
       "name": "Tidak Ada Account",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        880,
-        580
+        -1760,
+        400
       ]
     },
     {
       "parameters": {
         "jsCode": "// Dipanggil setiap kali ada node yang error (via onError connection)\n// Ambil runId dari Merge Run Context jika tersedia\nlet runId = '';\ntry { runId = $('Merge Run Context').first().json.runId || ''; } catch(e) {}\ntry { if (!runId) runId = $('Create Scraping Run').first().json.id || ''; } catch(e) {}\n\nconst errMsg = $input.first()?.json?.error?.message || 'workflow error';\nconsole.log(`[Scraper] error handler: runId=${runId}, err=${errMsg}`);\n\nif (!runId) return [{ json: { skipped: true, reason: 'no runId' } }];\n\nreturn [{ json: { runId, errorMsg: errMsg } }];"
       },
-      "id": "node-error-handler",
+      "id": "3d7e07f7-f832-42f6-b117-eb9b8a971922",
       "name": "Error Handler",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1320,
-        700
+        -1328,
+        528
       ],
       "onError": "continueRegularOutput"
     },
@@ -574,7 +478,6 @@
           ]
         },
         "sendBody": true,
-        "contentType": "json",
         "bodyParameters": {
           "parameters": [
             {
@@ -589,16 +492,109 @@
         },
         "options": {}
       },
-      "id": "node-update-run-on-error",
+      "id": "145285ed-8ded-4a3c-867c-3f4383566a3f",
       "name": "Update Run (Error)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1540,
-        700
+        -1104,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://devapi.ekahospital.com/vega/video-service/scraper/download",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "b90O9tpaAwTuOlBUJjYmvIXH4zbwORIe"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "source_id",
+              "value": "={{ $json.sourceId }}"
+            },
+            {
+              "name": "source_url",
+              "value": "={{ $json.sourceUrl }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 620000
+        }
+      },
+      "id": "148eb8ca-da76-4e9f-b99f-d11ea96845d5",
+      "name": "Download & Upload ke S3",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        0,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process SEMUA download results (bukan hanya first())\n// allItems[i] = download result video ke-i\n// videoCtxItems[i] = metadata video ke-i dari 'IF: Video Baru?'\nconst allItems = $input.all();\nconst videoCtxItems = $('IF: Video Baru?').all();\n\nconsole.log(`[Prepare] total downloads: ${allItems.length}, video contexts: ${videoCtxItems.length}`);\n\nreturn allItems.map((item, idx) => {\n  const downloadResult = item.json;\n  const videoCtx = (videoCtxItems[idx] || {}).json || {};\n\n  if (!downloadResult.success || !downloadResult.original_key) {\n    const reason = downloadResult.error || 'unknown';\n    console.log(`[Prepare] skip idx=${idx} \u2014 download failed: ${reason}`);\n    return { json: { _skip: true, skipReason: reason } };\n  }\n\n  return {\n    json: {\n      title: videoCtx.title || '',\n      description: videoCtx.caption || '',\n      thumbnailImages: videoCtx.thumbnailUrl || '',\n      videoUrl: downloadResult.original_key,\n      originalKey: downloadResult.original_key,\n      sourcePlatform: videoCtx.platform || '',\n      sourceId: videoCtx.sourceId || '',\n      sourceUrl: videoCtx.sourceUrl || '',\n    }\n  };\n});"
+      },
+      "id": "9d6a01b6-937b-4cf4-976a-277da294bb9a",
+      "name": "Prepare Create Video",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://devapi.ekahospital.com/vega/portal/v1/videos",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "b90O9tpaAwTuOlBUJjYmvIXH4zbwORIe"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: $json.title, description: $json.description, sourcePlatform: $json.sourcePlatform, sourceId: $json.sourceId, sourceUrl: $json.sourceUrl, originalKey: $json.originalKey, thumbnailImages: $json.thumbnailImages, videoUrl: $json.videoUrl }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "70ba9430-d3ce-4713-a42b-1370c3aef8f6",
+      "name": "POST /api/videos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        0
       ]
     }
   ],
+  "pinData": {},
   "connections": {
     "Manual Trigger": {
       "main": [
@@ -750,7 +746,7 @@
       "main": [
         [
           {
-            "node": "Download & Upload ke MinIO",
+            "node": "Download & Upload ke S3",
             "type": "main",
             "index": 0
           }
@@ -758,39 +754,6 @@
         [
           {
             "node": "Skip (Sudah Ada)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Download & Upload ke MinIO": {
-      "main": [
-        [
-          {
-            "node": "Prepare Ingest Payload",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Prepare Ingest Payload": {
-      "main": [
-        [
-          {
-            "node": "POST /api/ingest",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "POST /api/ingest": {
-      "main": [
-        [
-          {
-            "node": "Merge Results",
             "type": "main",
             "index": 0
           }
@@ -840,32 +803,63 @@
           }
         ]
       ]
+    },
+    "Download & Upload ke S3": {
+      "main": [
+        [
+          {
+            "node": "Prepare Create Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Create Video": {
+      "main": [
+        [
+          {
+            "node": "POST /api/videos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /api/videos": {
+      "main": [
+        [
+          {
+            "node": "Merge Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
-  "pinData": {},
   "active": false,
   "settings": {
     "executionOrder": "v1",
-    "saveManualExecutions": true,
-    "callerPolicy": "workflowsFromAList",
-    "errorWorkflow": ""
+    "binaryMode": "separate",
+    "availableInMCP": false
   },
-  "versionId": "videoreel-scraper-v1",
+  "versionId": "c860a672-00a2-461e-a648-4207e8238ae0",
   "meta": {
-    "templateCredsSetupCompleted": true
+    "instanceId": "b6daf5071c38dad86523d81c285439adf09369d64656ca51a018b0dedf41323f"
   },
-  "id": "videoreel-social-scraper",
+  "id": "PB63ZBkTznZVZqlk",
   "tags": [
     {
-      "createdAt": "2026-02-25",
-      "updatedAt": "2026-02-25",
-      "id": "tag-scraper",
+      "updatedAt": "2026-03-11T04:20:03.045Z",
+      "createdAt": "2026-03-11T04:20:03.045Z",
+      "id": "x52mIt6OYlqSajce",
       "name": "scraper"
     },
     {
-      "createdAt": "2026-02-25",
-      "updatedAt": "2026-02-25",
-      "id": "tag-videoreel",
+      "updatedAt": "2026-03-11T04:20:03.038Z",
+      "createdAt": "2026-03-11T04:20:03.038Z",
+      "id": "ife9TjQ38kOduLOY",
       "name": "videoreel"
     }
   ]

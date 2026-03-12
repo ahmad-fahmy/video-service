@@ -21,8 +21,9 @@ func (u *SocialAccountUsecase) GetPending() ([]domain.SocialAccount, error) {
 	err := config.DB.Raw(
 		`SELECT *
 		   FROM video_social_accounts
-		  WHERE last_scraped_at IS NULL
-		     OR last_scraped_at + (scrape_interval_hours * INTERVAL '1 hour') <= NOW()`,
+		  WHERE status = 'active'
+		    AND (last_scraped_at IS NULL
+		     OR last_scraped_at + (scrape_interval_hours * INTERVAL '1 hour') <= NOW())`,
 	).Scan(&accounts).Error
 	if err != nil {
 		return nil, err
@@ -53,13 +54,18 @@ func (u *SocialAccountUsecase) List(page, limit int) ([]domain.SocialAccount, in
 }
 
 // Create inserts a new social account.
-func (u *SocialAccountUsecase) Create(platform, accountURL, accountHandle string, maxVideos, interval int) (domain.SocialAccount, error) {
+func (u *SocialAccountUsecase) Create(platform, accountURL, accountHandle string, maxVideos, interval, offset int, status string) (domain.SocialAccount, error) {
+	if status == "" {
+		status = "active" // fallback default
+	}
 	account := domain.SocialAccount{
 		Platform:            platform,
 		AccountURL:          accountURL,
 		AccountHandle:       accountHandle,
 		MaxVideos:           maxVideos,
 		ScrapeIntervalHours: interval,
+		VideoOffset:         offset,
+		Status:              status,
 	}
 	err := config.DB.Create(&account).Error
 	return account, err
@@ -77,6 +83,8 @@ type UpdateSocialAccountRequest struct {
 	MaxVideos           *int       `json:"max_videos"`
 	ScrapeIntervalHours *int       `json:"scrape_interval_hours"`
 	LastScrapedAt       *time.Time `json:"last_scraped_at"`
+	VideoOffset         *int       `json:"video_offset"`
+	Status              *string    `json:"status"`
 }
 
 // Update applies a partial update to the video_social_accounts row with the given id.
@@ -98,6 +106,12 @@ func (u *SocialAccountUsecase) Update(id string, req UpdateSocialAccountRequest)
 	}
 	if req.LastScrapedAt != nil {
 		updates["last_scraped_at"] = *req.LastScrapedAt
+	}
+	if req.VideoOffset != nil {
+		updates["video_offset"] = *req.VideoOffset
+	}
+	if req.Status != nil {
+		updates["status"] = *req.Status
 	}
 
 	result := config.DB.Model(&domain.SocialAccount{}).Where("id = ?", id).Updates(updates)

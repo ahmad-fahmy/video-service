@@ -44,7 +44,7 @@ def metadata(body: MetadataRequest, settings: SettingsDep) -> MetadataResponse:
     if not body.url:
         raise HTTPException(status_code=400, detail="url is required")
 
-    result = ig_service.fetch_reels_metadata(body.url, body.max_videos, settings)
+    result = ig_service.fetch_reels_metadata(body.url, body.max_videos, body.video_offset, settings)
     return MetadataResponse(**result)
 
 

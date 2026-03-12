@@ -61,12 +61,14 @@ func (h *SocialAccountHandler) Create(c echo.Context) error {
 		AccountHandle       string `json:"account_handle"`
 		MaxVideos           int    `json:"max_videos"`
 		ScrapeIntervalHours int    `json:"scrape_interval_hours"`
+		VideoOffset         int    `json:"video_offset"`
+		Status              string `json:"status"`
 	}
 	if err := c.Bind(&req); err != nil {
 		return c.JSON(http.StatusBadRequest, echo.Map{"error": err.Error()})
 	}
 
-	account, err := h.uc.Create(req.Platform, req.AccountURL, req.AccountHandle, req.MaxVideos, req.ScrapeIntervalHours)
+	account, err := h.uc.Create(req.Platform, req.AccountURL, req.AccountHandle, req.MaxVideos, req.ScrapeIntervalHours, req.VideoOffset, req.Status)
 	if err != nil {
 		return helper.JSONResponse(c, http.StatusInternalServerError, "create failed", nil)
 	}

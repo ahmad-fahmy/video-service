@@ -100,7 +100,7 @@ _IG_HEADERS_BASE = {
 }
 
 
-def fetch_reels_metadata(url: str, max_videos: int, settings: Settings) -> dict:
+def fetch_reels_metadata(url: str, max_videos: int, video_offset: int, settings: Settings) -> dict:
     """
     Fetch Instagram reels for a user profile via Instagram's internal web API
     using curl_cffi to bypass TLS fingerprinting (HTTP 429 Too Many Requests).
@@ -147,26 +147,61 @@ def fetch_reels_metadata(url: str, max_videos: int, settings: Settings) -> dict:
         print(f"[instagram] user_id={user_id}", flush=True)
 
         # 2. Fetch reels via clips endpoint
-        reels_resp = requests.post(
-            "https://www.instagram.com/api/v1/clips/user/",
-            data={
-                "target_user_id": user_id,
-                "page_size": max_videos,
-                "include_feed_video": "true",
-            },
-            headers={**headers, "Content-Type": "application/x-www-form-urlencoded"},
-            cookies=cookies,
-            timeout=30,
-            impersonate="chrome110",
-        )
-        if reels_resp.status_code != 200:
-            msg = f"HTTP {reels_resp.status_code} on clips: {reels_resp.text[:200]}"
-            print(f"[instagram] {msg}", flush=True)
-            return {"stdout": "", "stderr": msg, "returncode": 1}
+        items = []
+        max_id = ""
+        skipped = 0
 
-        items = reels_resp.json().get("items", [])
+        while len(items) < max_videos:
+            data = {
+                "target_user_id": user_id,
+                "page_size": 33,
+                "include_feed_video": "true",
+            }
+            if max_id:
+                data["max_id"] = max_id
+
+            reels_resp = requests.post(
+                "https://www.instagram.com/api/v1/clips/user/",
+                data=data,
+                headers={**headers, "Content-Type": "application/x-www-form-urlencoded"},
+                cookies=cookies,
+                timeout=30,
+                impersonate="chrome110",
+            )
+
+            if reels_resp.status_code != 200:
+                msg = f"HTTP {reels_resp.status_code} on clips: {reels_resp.text[:200]}"
+                print(f"[instagram] {msg}", flush=True)
+                if not items:
+                    return {"stdout": "", "stderr": msg, "returncode": 1}
+                break
+
+            resp_json = reels_resp.json()
+            new_items = resp_json.get("items", [])
+            
+            if not new_items:
+                break
+            
+            for item in new_items:
+                if skipped < video_offset:
+                    skipped += 1
+                    continue
+                items.append(item)
+                if len(items) >= max_videos:
+                    break
+
+            paging = resp_json.get("paging_info", {})
+            if not paging.get("more_available"):
+                break
+                
+            max_id = paging.get("max_id", "")
+            if not max_id:
+                break
+                
+            time.sleep(1.5) # Prevent aggressive rate limits between pages
+
         lines: list[str] = []
-        for item in items[:max_videos]:
+        for item in items:
             media = item.get("media", item)
             shortcode = media.get("code", media.get("shortcode", ""))
             caption_obj = media.get("caption", {})
@@ -177,7 +212,7 @@ def fetch_reels_metadata(url: str, max_videos: int, settings: Settings) -> dict:
 
             lines.append(json.dumps({
                 "id": shortcode,
-                "title": caption_text[:200],
+                "title": caption_text[:150],
                 "description": caption_text,
                 "url": f"https://www.instagram.com/reel/{shortcode}/",
                 "webpage_url": f"https://www.instagram.com/reel/{shortcode}/",

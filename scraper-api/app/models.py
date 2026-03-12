@@ -5,6 +5,7 @@ from pydantic import BaseModel, HttpUrl, field_validator
 class MetadataRequest(BaseModel):
     url: str
     max_videos: int = 10
+    video_offset: int = 0
 
     @field_validator("max_videos")
     @classmethod

@@ -48,6 +48,8 @@ type SocialAccount struct {
 	MaxVideos           int        `gorm:"default:10" json:"max_videos"`
 	ScrapeIntervalHours int        `gorm:"default:24" json:"scrape_interval_hours"`
 	LastScrapedAt       *time.Time `json:"last_scraped_at"`
+	VideoOffset         int        `json:"video_offset"`
+	Status              string     `gorm:"default:'active'" json:"status"`
 	CreatedAt           time.Time  `json:"created_at"`
 	UpdatedAt           time.Time  `json:"updated_at"`
 }
