@@ -84,6 +84,22 @@ def download(body: DownloadRequest, settings: SettingsDep) -> DownloadResponse:
 
         actual_download_path = downloaded_files[0]
         
+        # Optimize for iOS AVPlayer (Streaming):
+        # yt-dlp merges files but puts the moov atom at the end, causing a black screen on iOS until fully loaded.
+        # This ffmpeg pass (copy) is instantaneous and moves the moov atom to the front (+faststart) without losing quality.
+        optimized_path = actual_download_path + ".opt.mp4"
+        print(f"[download] faststart optimizing {actual_download_path}", flush=True)
+        remux_result = subprocess.run([
+            "ffmpeg", "-i", actual_download_path,
+            "-c", "copy", "-movflags", "+faststart",
+            "-y", optimized_path
+        ], capture_output=True)
+        
+        if remux_result.returncode == 0:
+            os.replace(optimized_path, actual_download_path)
+        else:
+            print(f"[download] ffmpeg faststart failed, ignoring: {remux_result.stderr.decode()[:200]}", flush=True)
+            
         # Force the S3 key to use .mp4 extension regardless of local file extension
         original_key = f"public/videos/originals/{body.source_id}.mp4"
 
