@@ -218,6 +218,7 @@ def fetch_reels_metadata(url: str, max_videos: int, video_offset: int, settings:
                 "webpage_url": f"https://www.instagram.com/reel/{shortcode}/",
                 "thumbnail": thumbnail,
                 "duration": media.get("video_duration", 0),
+                "timestamp": media.get("taken_at", 0),
                 "tags": hashtags,
                 "view_count": media.get("play_count", 0),
             }))
