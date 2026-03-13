@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 
 	"video-service/internal/config"
 	"video-service/internal/domain"
@@ -65,7 +66,11 @@ func handleListJobs(c echo.Context) error {
 		limit = 10
 	}
 	search := c.QueryParam("search")
-	status := c.QueryParam("status")
+	statusParam := c.QueryParam("status")
+	var status []string
+	if statusParam != "" {
+		status = strings.Split(statusParam, ",")
+	}
 
 	var jobs []domain.TranscodingJob
 	var total int64
@@ -74,8 +79,8 @@ func handleListJobs(c echo.Context) error {
 	if search != "" {
 		db = db.Where("video_code ILIKE ?", "%"+search+"%")
 	}
-	if status != "" {
-		db = db.Where("status = ?", status)
+	if len(status) > 0 {
+		db = db.Where("status IN ?", status)
 	}
 
 	db.Count(&total)

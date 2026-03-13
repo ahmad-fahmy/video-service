@@ -4,6 +4,7 @@ import (
 	"math"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"video-service/internal/usecase"
 	"video-service/pkg/helper"
@@ -32,7 +33,11 @@ func (h *ScrapingRunHandler) List(c echo.Context) error {
 		limit = 10
 	}
 
-	status := c.QueryParam("status")
+	statusParam := c.QueryParam("status")
+	var status []string
+	if statusParam != "" {
+		status = strings.Split(statusParam, ",")
+	}
 	socialAccountID, _ := strconv.Atoi(c.QueryParam("socialAccountId"))
 
 	runs, total, err := h.uc.List(page, limit, status, socialAccountID)
