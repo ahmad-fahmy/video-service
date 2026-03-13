@@ -452,17 +452,27 @@
     },
     {
       "parameters": {
-        "jsCode": "// Dipanggil setiap kali ada node yang error (via onError connection)\n// Ambil runId dari Merge Run Context jika tersedia\nlet runId = '';\ntry { runId = $('Merge Run Context').first().json.runId || ''; } catch(e) {}\ntry { if (!runId) runId = $('Create Scraping Run').first().json.id || ''; } catch(e) {}\n\nconst errMsg = $input.first()?.json?.error?.message || 'workflow error';\nconsole.log(`[Scraper] error handler: runId=${runId}, err=${errMsg}`);\n\nif (!runId) return [{ json: { skipped: true, reason: 'no runId' } }];\n\nreturn [{ json: { runId, errorMsg: errMsg } }];"
+        "jsCode": "// Dipanggil setiap kali ada node yang error\n// Ambil runId dari Merge Run Context jika tersedia\nlet runId = '';\ntry { runId = $('Merge Run Context').first().json.runId || ''; } catch(e) {}\ntry { if (!runId) runId = $('Create Scraping Run').first().json.id || ''; } catch(e) {}\n\nconst input = $input.first().json;\nconst errMsg = input.error?.message || 'workflow error';\nconst nodeName = input.node?.name || 'unknown';\n\nconsole.log(`[Scraper] error handler: runId=${runId}, node=${nodeName}, err=${errMsg}`);\n\nif (!runId) return [{ json: { skipped: true, reason: 'no runId' } }];\n\nreturn [{ json: { runId, errorMsg: `[${nodeName}] ${errMsg}` } }];"
       },
       "id": "3d7e07f7-f832-42f6-b117-eb9b8a971922",
       "name": "Error Handler",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -1328,
+        -1312,
         528
-      ],
-      "onError": "continueRegularOutput"
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "e674a261-0b5c-4c74-98ae-76dc03456789",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1536,
+        528
+      ]
     },
     {
       "parameters": {
@@ -831,6 +841,28 @@
         [
           {
             "node": "Merge Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error Handler": {
+      "main": [
+        [
+          {
+            "node": "Update Run (Error)",
             "type": "main",
             "index": 0
           }

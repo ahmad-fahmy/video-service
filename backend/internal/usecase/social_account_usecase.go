@@ -2,6 +2,8 @@ package usecase
 
 import (
 	"encoding/json"
+	"os"
+	"strconv"
 	"time"
 
 	"video-service/internal/config"
@@ -41,6 +43,25 @@ func NewSocialAccountUsecase() *SocialAccountUsecase {
 // GetPending returns accounts that have never been scraped or whose scrape
 // interval has elapsed (platform fixed to instagram).
 func (u *SocialAccountUsecase) GetPending() ([]domain.SocialAccount, error) {
+	// 1. Auto-cleanup stuck runs (> 1 hour)
+	timeoutHours := 1
+	if h := os.Getenv("SCRAPING_RUN_TIMEOUT_HOURS"); h != "" {
+		if val, err := strconv.Atoi(h); err == nil {
+			timeoutHours = val
+		}
+	}
+
+	config.DB.Exec(
+		`UPDATE video_scraping_runs 
+		    SET status = 'failed', 
+		        error_log = 'Run timed out (stuck)', 
+		        updated_at = NOW()
+		  WHERE status = 'running' 
+		    AND created_at < NOW() - (? * INTERVAL '1 hour')`,
+		timeoutHours,
+	)
+
+	// 2. Fetch pending accounts
 	var accounts []domain.SocialAccount
 	err := config.DB.Raw(
 		`SELECT a.*
