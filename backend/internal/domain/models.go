@@ -91,11 +91,11 @@ var DefaultVideoQualities = map[string]VideoQualityConfig{
 		CRF: "28", MaxRate: "500k", BufSize: "1000k",
 		AudioBitrate: "64k",
 	},
-	// VideoQuality720p: {
-	// 	Width: 1280, Height: 720,
-	// 	VideoBitrate: "2500k", MaxRate: "2750k", BufSize: "5000k",
-	// 	AudioBitrate: "128k",
-	// },
+	VideoQuality720p: {
+		Width: 1280, Height: 720,
+		CRF: "24", MaxRate: "2750k", BufSize: "5000k",
+		AudioBitrate: "128k",
+	},
 	// VideoQuality1080p: {
 	// 	Width: 1920, Height: 1080,
 	// 	VideoBitrate: "5000k", MaxRate: "5500k", BufSize: "10000k",
@@ -104,7 +104,7 @@ var DefaultVideoQualities = map[string]VideoQualityConfig{
 }
 
 // var VideoQualityOrder = []string{VideoQuality360p, VideoQuality720p, VideoQuality1080p}
-var VideoQualityOrder = []string{VideoQuality360p}
+var VideoQualityOrder = []string{VideoQuality360p, VideoQuality720p}
 
 // ─── Payloads ───────────────────────────────────────────────────
 
