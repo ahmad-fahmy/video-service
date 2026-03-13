@@ -43,11 +43,13 @@ func NewSocialAccountUsecase() *SocialAccountUsecase {
 func (u *SocialAccountUsecase) GetPending() ([]domain.SocialAccount, error) {
 	var accounts []domain.SocialAccount
 	err := config.DB.Raw(
-		`SELECT *
-		   FROM video_social_accounts
-		  WHERE status = 'active'
-		    AND (last_scraped_at IS NULL
-		     OR last_scraped_at + (scrape_interval_hours * INTERVAL '1 hour') <= NOW())`,
+		`SELECT a.*
+		   FROM video_social_accounts a
+		   LEFT JOIN video_scraping_runs r ON a.id = r.social_account_id AND r.status = 'running'
+		  WHERE a.status = 'active'
+		    AND r.id IS NULL
+		    AND (a.last_scraped_at IS NULL
+		     OR a.last_scraped_at + (a.scrape_interval_hours * INTERVAL '1 hour') <= NOW())`,
 	).Scan(&accounts).Error
 	if err != nil {
 		return nil, err
