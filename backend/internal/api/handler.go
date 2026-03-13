@@ -65,6 +65,7 @@ func handleListJobs(c echo.Context) error {
 		limit = 10
 	}
 	search := c.QueryParam("search")
+	status := c.QueryParam("status")
 
 	var jobs []domain.TranscodingJob
 	var total int64
@@ -72,6 +73,9 @@ func handleListJobs(c echo.Context) error {
 	db := config.DB.Model(&domain.TranscodingJob{})
 	if search != "" {
 		db = db.Where("video_code ILIKE ?", "%"+search+"%")
+	}
+	if status != "" {
+		db = db.Where("status = ?", status)
 	}
 
 	db.Count(&total)
