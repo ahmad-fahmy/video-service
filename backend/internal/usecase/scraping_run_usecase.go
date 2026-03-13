@@ -14,16 +14,29 @@ func NewScrapingRunUsecase() *ScrapingRunUsecase {
 	return &ScrapingRunUsecase{}
 }
 
-// List returns scraping runs with pagination.
-func (u *ScrapingRunUsecase) List(page, limit int) ([]domain.ScrapingRun, int64, error) {
+// List returns scraping runs with pagination and optional filters.
+func (u *ScrapingRunUsecase) List(page, limit int, status string, socialAccountID int) ([]domain.ScrapingRun, int64, error) {
 	var runs []domain.ScrapingRun
 	var total int64
 
 	db := config.DB.Model(&domain.ScrapingRun{})
+
+	if status != "" {
+		db = db.Where("video_scraping_runs.status = ?", status)
+	}
+	if socialAccountID > 0 {
+		db = db.Where("video_scraping_runs.social_account_id = ?", socialAccountID)
+	}
+
 	db.Count(&total)
 
 	offset := (page - 1) * limit
-	err := db.Order("created_at desc").Offset(offset).Limit(limit).Find(&runs).Error
+	err := db.Select("video_scraping_runs.*, video_social_accounts.account_handle as account_name").
+		Joins("LEFT JOIN video_social_accounts ON video_social_accounts.id = video_scraping_runs.social_account_id").
+		Order("video_scraping_runs.created_at desc").
+		Offset(offset).Limit(limit).
+		Scan(&runs).Error
+
 	if err != nil {
 		return nil, 0, err
 	}

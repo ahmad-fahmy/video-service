@@ -88,6 +88,9 @@ func (h *SocialAccountHandler) Update(c echo.Context) error {
 
 	found, err := h.uc.Update(id, req)
 	if err != nil {
+		if err == usecase.ErrFutureTimestamp {
+			return helper.JSONResponse(c, http.StatusBadRequest, err.Error(), nil)
+		}
 		return helper.JSONResponse(c, http.StatusInternalServerError, "update failed", nil)
 	}
 	if !found {

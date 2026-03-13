@@ -41,6 +41,10 @@ func StartHTTPServer() {
 	e.POST("/api/scraping-runs", scrapingRunHandler.Create)
 	e.PATCH("/api/scraping-runs/:id", scrapingRunHandler.Update)
 
+	// ── Summary ───────────────────────────────────────────────────
+	summaryHandler := NewSummaryHandler(usecase.NewSummaryUsecase())
+	e.GET("/api/summary", summaryHandler.GetSummary)
+
 	port := os.Getenv("API_PORT")
 	if port == "" {
 		port = "9000"

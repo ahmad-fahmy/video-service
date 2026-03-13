@@ -1,11 +1,35 @@
 package usecase
 
 import (
+	"encoding/json"
 	"time"
 
 	"video-service/internal/config"
 	"video-service/internal/domain"
 )
+
+// NullableTime is a helper type to distinguish between missing field,
+// null value, and empty string in JSON, specifically for time.Time.
+type NullableTime struct {
+	Time  time.Time
+	Valid bool
+	Set   bool
+}
+
+func (nt *NullableTime) UnmarshalJSON(data []byte) error {
+	nt.Set = true
+	if string(data) == "null" || string(data) == `""` {
+		nt.Valid = false
+		return nil
+	}
+	var t time.Time
+	if err := json.Unmarshal(data, &t); err != nil {
+		return err
+	}
+	nt.Time = t
+	nt.Valid = true
+	return nil
+}
 
 // SocialAccountUsecase handles business logic for video_social_accounts.
 type SocialAccountUsecase struct{}
@@ -78,18 +102,22 @@ func (u *SocialAccountUsecase) Delete(id string) error {
 
 // UpdateSocialAccountRequest holds the optional fields that may be updated on a social account.
 type UpdateSocialAccountRequest struct {
-	AccountURL          *string    `json:"account_url"`
-	AccountHandle       *string    `json:"account_handle"`
-	MaxVideos           *int       `json:"max_videos"`
-	ScrapeIntervalHours *int       `json:"scrape_interval_hours"`
-	LastScrapedAt       *time.Time `json:"last_scraped_at"`
-	VideoOffset         *int       `json:"video_offset"`
-	Status              *string    `json:"status"`
+	AccountURL          *string      `json:"account_url"`
+	AccountHandle       *string      `json:"account_handle"`
+	MaxVideos           *int         `json:"max_videos"`
+	ScrapeIntervalHours *int         `json:"scrape_interval_hours"`
+	LastScrapedAt       NullableTime `json:"last_scraped_at"`
+	VideoOffset         *int         `json:"video_offset"`
+	Status              *string      `json:"status"`
 }
 
 // Update applies a partial update to the video_social_accounts row with the given id.
 // Returns (false, nil) when the id was not found.
 func (u *SocialAccountUsecase) Update(id string, req UpdateSocialAccountRequest) (bool, error) {
+	if req.LastScrapedAt.Set && req.LastScrapedAt.Valid && req.LastScrapedAt.Time.After(time.Now()) {
+		return false, ErrFutureTimestamp
+	}
+
 	updates := map[string]interface{}{"updated_at": time.Now()}
 
 	if req.AccountURL != nil {
@@ -104,8 +132,12 @@ func (u *SocialAccountUsecase) Update(id string, req UpdateSocialAccountRequest)
 	if req.ScrapeIntervalHours != nil {
 		updates["scrape_interval_hours"] = *req.ScrapeIntervalHours
 	}
-	if req.LastScrapedAt != nil {
-		updates["last_scraped_at"] = *req.LastScrapedAt
+	if req.LastScrapedAt.Set {
+		if req.LastScrapedAt.Valid {
+			updates["last_scraped_at"] = req.LastScrapedAt.Time
+		} else {
+			updates["last_scraped_at"] = nil
+		}
 	}
 	if req.VideoOffset != nil {
 		updates["video_offset"] = *req.VideoOffset

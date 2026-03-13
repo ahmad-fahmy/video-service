@@ -32,7 +32,10 @@ func (h *ScrapingRunHandler) List(c echo.Context) error {
 		limit = 10
 	}
 
-	runs, total, err := h.uc.List(page, limit)
+	status := c.QueryParam("status")
+	socialAccountID, _ := strconv.Atoi(c.QueryParam("socialAccountId"))
+
+	runs, total, err := h.uc.List(page, limit, status, socialAccountID)
 	if err != nil {
 		return helper.JSONResponse(c, http.StatusInternalServerError, "query failed", nil)
 	}
