@@ -1,5 +1,5 @@
 {
-  "name": "VideoReel \u2014 Social Media Scraper",
+  "name": "VideoReel — Social Media Scraper",
   "nodes": [
     {
       "parameters": {},
@@ -58,7 +58,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Ekstrak array accounts dari response API (standardized format)\n// Return satu item per account (n8n akan process masing-masing)\nconst accounts = $input.first().json.data || [];\n\nif (accounts.length === 0) {\n  // Return sentinel item agar flow tidak error\n  return [{ json: { _empty: true, message: 'Tidak ada account yang perlu di-scrape' } }];\n}\n\nconsole.log(`[Scraper] Ditemukan ${accounts.length} account pending scraping`);\n\nreturn accounts.map(account => ({\n  json: {\n    accountId: account.id,\n    platform: account.platform,\n    accountUrl: account.account_url,\n    accountHandle: account.account_handle,\n    maxVideos: account.max_videos || 10,\n    scrapeIntervalHours: account.scrape_interval_hours || 24,\n    videoOffset: account.video_offset || 0,\n  }\n}));"
+        "jsCode": "// Ekstrak array accounts dari response API (standardized format)\n// Return satu item per account (n8n akan process masing-masing)\nconst accounts = $input.first().json.data || [];\n\nif (accounts.length === 0) {\n  // Return sentinel item agar flow tidak error\n  return [{ json: { _empty: true, message: 'Tidak ada account yang perlu di-scrape' } }];\n}\n\nconsole.log(`[Scraper] Ditemukan ${accounts.length} account pending scraping`);\n\nreturn accounts.map(account => ({\n  json: {\n    _empty: false,\n    accountId: account.id,\n    platform: account.platform,\n    accountUrl: account.account_url,\n    accountHandle: account.account_handle,\n    maxVideos: account.max_videos || 10,\n    scrapeIntervalHours: account.scrape_interval_hours || 24,\n    videoOffset: account.video_offset || 0,\n  }\n}));"
       },
       "id": "161d4e20-a104-4f5f-961b-746dbf7dedf6",
       "name": "Extract Accounts",
@@ -140,7 +140,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Gabungkan run_id dari Create Scraping Run (standardized format)\n// dengan account info dari item sebelumnya (pakai $('Extract Accounts'))\nconst runId = $input.first().json.data.id;\nconst accountItems = $('Extract Accounts').all();\n\n// Cari account yang matching dengan urutan item saat ini\n// (n8n processes items in order, jadi index bisa dipakai)\nconst idx = $input.context.currentRunIndex || 0;\nconst account = accountItems[idx] ? accountItems[idx].json : accountItems[0].json;\n\nreturn [{\n  json: {\n    runId,\n    accountId: account.accountId,\n    platform: account.platform,\n    accountUrl: account.accountUrl,\n    accountHandle: account.accountHandle,\n    maxVideos: account.maxVideos,\n    videoOffset: account.videoOffset,\n  }\n}];"
+        "jsCode": "// Konfigurasi n8n base URL (Ubah di sini untuk Production)\nconst N8N_BASE_URL = \"https://flowscr.ekahospital.com\";\nconst workflowId = \"PB63ZBkTznZVZqlk\";\nconst executionUrl = `${N8N_BASE_URL}/workflow/${workflowId}/executions/${$execution.id}`;\n\n// Ambil runId dari response node Create Scraping Run\nconst runId = $input.item.json.data.id;\n// Ambil data account dari node Loop Accounts yang sesuai dengan iterasi ini\nconst account = $(\"Loop Accounts\").item.json;\n\nreturn {\n  runId,\n  accountId: account.accountId,\n  platform: account.platform,\n  accountUrl: account.accountUrl,\n  accountHandle: account.accountHandle,\n  maxVideos: account.maxVideos,\n  videoOffset: account.videoOffset,\n  executionUrl,\n};"
       },
       "id": "cd626ef1-eb08-4298-8f43-d58f458b5fd5",
       "name": "Merge Run Context",
@@ -270,7 +270,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Gabungkan dedup result dengan video info dari Parse Video List\nconst videoItems = $('Parse Video List').all();\n\nreturn $input.all().map((item, idx) => {\n  const total = item.json.meta?.pagination?.total || 0;\n  const videoCtx = videoItems[idx] ? videoItems[idx].json : {};\n  return {\n    json: {\n      ...videoCtx,\n      isNew: total === 0,\n      existingCount: total,\n    }\n  };\n});"
+        "jsCode": "// Ambil metadata dari node Parse Video List yang sesuai dengan item ini\nconst videoCtx = $(\"Parse Video List\").item.json;\nconst total = $input.item.json.meta?.pagination?.total || 0;\n\nreturn {\n  ...videoCtx,\n  isNew: total === 0,\n  existingCount: total,\n};"
       },
       "id": "ea359299-0cf3-4652-bcc3-ac3ffbf63adb",
       "name": "Check Is New",
@@ -337,7 +337,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// runId & accountId selalu tersedia di Merge Run Context\nconst runCtx = $('Merge Run Context').first().json;\nconst runId   = runCtx.runId   || '';\nconst platform = runCtx.platform || '';\nconst videoOffset = runCtx.videoOffset || 0;\nconst accountId = runCtx.accountId || '';\n\nconst allItems = $input.all();\nlet videosNew     = 0;\nlet videosSkipped = 0;\nlet videosFailed  = 0;\n\nfor (const item of allItems) {\n  const j = item.json;\n  // standardized ingest response has data.id or data.video_id\n  if (j.data?.video_id || j.video_id) {\n    // Sukses ingest\n    videosNew++;\n  } else if (j._skip || j._empty) {\n    // Download gagal atau video sudah ada\n    if (j._skip) videosFailed++; else videosSkipped++;\n  } else {\n    videosSkipped++;\n  }\n}\n\nconst status = videosFailed > 0 && videosNew === 0 ? 'failed'\n             : videosFailed > 0 ? 'partial'\n             : 'completed';\n\nconsole.log(`[Scraper] Run ${runId}: new=${videosNew}, skipped=${videosSkipped}, failed=${videosFailed}, status=${status}`);\n\nconst newVideoOffset = videoOffset + videosNew;\n\nreturn [{ json: { runId, accountId, platform, videosFound: allItems.length, videosNew, videosSkipped, videosFailed, status, newVideoOffset } }];"
+        "jsCode": "// Karena account diproses satu per satu (Loop Accounts batch=1),\n// kita bisa langsung ambil context dari Merge Run Context\nconst runCtx = $(\"Merge Run Context\").first().json;\nconst executionUrl = runCtx.executionUrl || \"\";\nconst runId = runCtx.runId || \"\";\nconst platform = runCtx.platform || \"\";\nconst videoOffset = runCtx.videoOffset || 0;\nconst accountId = runCtx.accountId || \"\";\n\nconst allItems = $input.all();\nlet videosNew = 0;\nlet videosSkipped = 0;\nlet videosFailed = 0;\n\nfor (const item of allItems) {\n  const j = item.json;\n  // Item dari POST /api/videos punya field data dengan response portal\n  // ResponseVideos dari portal punya field: id, code, title, slug, dll\n  if (j.data?.id || j.data?.code || j.code) {\n    videosNew++;\n  } else if (j._skip) {\n    videosFailed++;\n  } else if (j.isNew === false) {\n    videosSkipped++;\n  } else {\n    videosSkipped++;\n  }\n}\n\nconst status = videosFailed > 0 && videosNew === 0 ? \"failed\" : videosFailed > 0 ? \"partial\" : \"completed\";\nconst newVideoOffset = videoOffset + videosNew;\n\nreturn [{\n  json: {\n    runId,\n    accountId,\n    platform,\n    videosFound: allItems.length,\n    videosNew,\n    videosSkipped,\n    videosFailed,\n    status,\n    newVideoOffset,\n    executionUrl,\n  }\n}];"
       },
       "id": "666ff769-261c-4d0c-ae74-47d55d55e51f",
       "name": "Hitung Statistik",
@@ -363,7 +363,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ status: $json.status, videos_found: $json.videosFound, videos_new: $json.videosNew, videos_skipped: $json.videosSkipped, videos_failed: $json.videosFailed }) }}",
+        "jsonBody": "={{ { \"status\": $json.status, \"videos_found\": $json.videosFound, \"videos_new\": $json.videosNew, \"videos_skipped\": $json.videosSkipped, \"videos_failed\": $json.videosFailed, \"execution_url\": $json.executionUrl } }}",
         "options": {}
       },
       "id": "1db55bc2-ae42-4893-ae2d-fd80989dd163",
@@ -427,7 +427,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "{\"status\":\"completed\",\"videos_found\":0,\"videos_new\":0,\"videos_skipped\":0,\"videos_failed\":0}",
+        "jsonBody": "={{ { \"status\": \"completed\", \"videos_found\": 0, \"videos_new\": 0, \"videos_skipped\": 0, \"videos_failed\": 0, \"execution_url\": \"https://flowscr.ekahospital.com/workflow/PB63ZBkTznZVZqlk/executions/\" + $execution.id } }}",
         "options": {}
       },
       "id": "a9d0a10f-ed6d-42c1-b36e-5482821df988",
@@ -497,6 +497,10 @@
             {
               "name": "error_log",
               "value": "={{ $json.errorMsg }}"
+            },
+            {
+              "name": "execution_url",
+              "value": "={{ \"https://flowscr.ekahospital.com/workflow/PB63ZBkTznZVZqlk/executions/\" + $execution.id }}"
             }
           ]
         },
@@ -558,7 +562,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Process SEMUA download results (bukan hanya first())\n// allItems[i] = download result video ke-i\n// videoCtxItems[i] = metadata video ke-i dari 'IF: Video Baru?'\nconst allItems = $input.all();\nconst videoCtxItems = $('IF: Video Baru?').all();\n\nconsole.log(`[Prepare] total downloads: ${allItems.length}, video contexts: ${videoCtxItems.length}`);\n\nreturn allItems.map((item, idx) => {\n  const downloadResult = item.json;\n  const videoCtx = (videoCtxItems[idx] || {}).json || {};\n\n  if (!downloadResult.success || !downloadResult.original_key) {\n    const reason = downloadResult.error || 'unknown';\n    console.log(`[Prepare] skip idx=${idx} \u2014 download failed: ${reason}`);\n    return { json: { _skip: true, skipReason: reason } };\n  }\n\n  return {\n    json: {\n      title: videoCtx.title || '',\n      description: videoCtx.caption || '',\n      thumbnailImages: videoCtx.thumbnailUrl || '',\n      videoUrl: downloadResult.original_key,\n      originalKey: downloadResult.original_key,\n      sourcePlatform: videoCtx.platform || '',\n      sourceId: videoCtx.sourceId || '',\n      sourceUrl: videoCtx.sourceUrl || '',\n      publishedAt: videoCtx.publishedAt || '',\n    }\n  };\n});"
+        "jsCode": "// Process SEMUA download results (bukan hanya first())\n// allItems[i] = download result video ke-i\n// videoCtxItems[i] = metadata video ke-i dari 'IF: Video Baru?'\nconst allItems = $input.all();\nconst videoCtxItems = $('IF: Video Baru?').all();\n\nconsole.log(`[Prepare] total downloads: ${allItems.length}, video contexts: ${videoCtxItems.length}`);\n\nreturn allItems.map((item, idx) => {\n  const downloadResult = item.json;\n  const videoCtx = (videoCtxItems[idx] || {}).json || {};\n\n  if (!downloadResult.success || !downloadResult.original_key) {\n    const reason = downloadResult.error || 'unknown';\n    console.log(`[Prepare] skip idx=${idx} — download failed: ${reason}`);\n    return { json: { _skip: true, skipReason: reason } };\n  }\n\n  return {\n    json: {\n      title: videoCtx.title || '',\n      description: videoCtx.caption || '',\n      thumbnailImages: videoCtx.thumbnailUrl || '',\n      videoUrl: downloadResult.original_key,\n      originalKey: downloadResult.original_key,\n      sourcePlatform: videoCtx.platform || '',\n      sourceId: videoCtx.sourceId || '',\n      sourceUrl: videoCtx.sourceUrl || '',\n      publishedAt: videoCtx.publishedAt || '',\n    }\n  };\n});"
       },
       "id": "9d6a01b6-937b-4cf4-976a-277da294bb9a",
       "name": "Prepare Create Video",
@@ -602,6 +606,37 @@
         448,
         0
       ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "c0a5b123-d4e5-4f67-8901-23456789abcd",
+      "name": "Loop Accounts",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -1872,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "social-scraper-trigger",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "a1b2c3d4-e5f6-7890-abcd-webhook12345",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -2640,
+        560
+      ],
+      "webhookId": "social-scraper-trigger"
     }
   ],
   "pinData": {},
@@ -654,7 +689,7 @@
       "main": [
         [
           {
-            "node": "Create Scraping Run",
+            "node": "Loop Accounts",
             "type": "main",
             "index": 0
           }
@@ -662,6 +697,18 @@
         [
           {
             "node": "Tidak Ada Account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Accounts": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Create Scraping Run",
             "type": "main",
             "index": 0
           }
@@ -814,6 +861,17 @@
         ]
       ]
     },
+    "Update last_scraped_at": {
+      "main": [
+        [
+          {
+            "node": "Loop Accounts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Download & Upload ke S3": {
       "main": [
         [
@@ -863,6 +921,28 @@
         [
           {
             "node": "Update Run (Error)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Run (Empty)": {
+      "main": [
+        [
+          {
+            "node": "Loop Accounts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Pending Accounts",
             "type": "main",
             "index": 0
           }
