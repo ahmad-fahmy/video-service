@@ -67,6 +67,7 @@ type ScrapingRun struct {
 	VideosSkipped   int       `gorm:"default:0" json:"videos_skipped"`
 	VideosFailed    int       `gorm:"default:0" json:"videos_failed"`
 	ErrorLog        *string   `json:"error_log"`
+	ExecutionURL    *string   `json:"execution_url"`
 	AccountName     string    `json:"account_name" gorm:"->;-:migration"`
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`

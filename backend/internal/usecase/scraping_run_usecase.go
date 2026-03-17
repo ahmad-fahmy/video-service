@@ -67,6 +67,7 @@ type UpdateScrapingRunRequest struct {
 	VideosSkipped *int    `json:"videos_skipped"`
 	VideosFailed  *int    `json:"videos_failed"`
 	ErrorLog      *string `json:"error_log"`
+	ExecutionURL  *string `json:"execution_url"`
 }
 
 // Update applies a partial update to the video_scraping_runs row with the given id.
@@ -92,6 +93,9 @@ func (u *ScrapingRunUsecase) Update(id string, req UpdateScrapingRunRequest) (bo
 	}
 	if req.ErrorLog != nil {
 		updates["error_log"] = *req.ErrorLog
+	}
+	if req.ExecutionURL != nil {
+		updates["execution_url"] = *req.ExecutionURL
 	}
 
 	// Only updated_at was set — nothing meaningful to write.
