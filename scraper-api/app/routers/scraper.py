@@ -14,6 +14,7 @@ from app.models import (
     MetadataResponse,
 )
 from app.services import instagram as ig_service
+import requests
 from app.services import storage as storage_service
 
 router = APIRouter(tags=["scraper"])
@@ -64,6 +65,28 @@ def download(body: DownloadRequest, settings: SettingsDep) -> DownloadResponse:
 
     print(f"[download] start: {body.source_id}", flush=True)
     try:
+        # 1. Download Thumbnail if provided
+        s3_thumbnail_url = None
+        if body.thumbnail_url:
+            thumbnail_local_path = os.path.join(settings.download_dir, f"{body.source_id}_thumb.jpg")
+            try:
+                print(f"[download] fetching thumbnail: {body.thumbnail_url}", flush=True)
+                headers = {
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+                }
+                thumb_resp = requests.get(body.thumbnail_url, headers=headers, timeout=30)
+                thumb_resp.raise_for_status()
+                with open(thumbnail_local_path, "wb") as f:
+                    f.write(thumb_resp.content)
+                
+                thumbnail_key = f"public/videos/thumbnails/{body.source_id}.jpg"
+                storage_service.upload_file(thumbnail_local_path, thumbnail_key, settings)
+                s3_thumbnail_url = f"https://{settings.s3_bucket}.s3.{settings.s3_region}.amazonaws.com/{thumbnail_key}"
+                print(f"[download] thumbnail uploaded: {s3_thumbnail_url}", flush=True)
+            except Exception as e:
+                print(f"[download] failed to process thumbnail: {e}", flush=True)
+
+        # 2. Download Video
         result = subprocess.run(
             ["yt-dlp", "-f", _IG_FORMAT, *_YT_DLP_DOWNLOAD_FLAGS, *cookies, "-o", download_template, body.source_url],
             capture_output=True,
@@ -77,6 +100,9 @@ def download(body: DownloadRequest, settings: SettingsDep) -> DownloadResponse:
 
         # Find the actual file downloaded by yt-dlp
         downloaded_files = glob.glob(os.path.join(settings.download_dir, f"{body.source_id}.*"))
+        # Filter out our thumbnail file if it's there
+        downloaded_files = [f for f in downloaded_files if not f.endswith("_thumb.jpg")]
+        
         if not downloaded_files:
             print(f"[download] no file found for {body.source_id}", flush=True)
             raise HTTPException(status_code=500, detail=f"No file was downloaded for {body.source_id}")
@@ -86,14 +112,14 @@ def download(body: DownloadRequest, settings: SettingsDep) -> DownloadResponse:
         # Force the S3 key to use .mp4 extension regardless of local file extension
         original_key = f"public/videos/originals/{body.source_id}.mp4"
 
-        print(f"[download] uploading to S3: {original_key}", flush=True)
+        print(f"[download] uploading video to S3: {original_key}", flush=True)
         storage_service.upload_file(actual_download_path, original_key, settings)
         
         # https://{bucket}.s3.{region}.amazonaws.com/{key}
         full_url = f"https://{settings.s3_bucket}.s3.{settings.s3_region}.amazonaws.com/{original_key}"
 
         print(f"[download] done: {full_url}", flush=True)
-        return DownloadResponse(original_key=full_url, success=True)
+        return DownloadResponse(original_key=full_url, thumbnail_url=s3_thumbnail_url, success=True)
 
     except subprocess.TimeoutExpired:
         print(f"[download] timeout: {body.source_id}", flush=True)
@@ -104,7 +130,8 @@ def download(body: DownloadRequest, settings: SettingsDep) -> DownloadResponse:
         print(f"[download] exception: {exc}", flush=True)
         raise HTTPException(status_code=500, detail=str(exc))
     finally:
-        for path in glob.glob(os.path.join(settings.download_dir, f"{body.source_id}.*")):
+        # Cleanup
+        for path in glob.glob(os.path.join(settings.download_dir, f"{body.source_id}*")):
             try:
                 os.remove(path)
             except OSError:

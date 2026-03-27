@@ -1,4 +1,4 @@
-"""Pydantic request / response schemas."""
+from typing import Optional
 from pydantic import BaseModel, HttpUrl, field_validator
 
 
@@ -22,10 +22,12 @@ class MetadataResponse(BaseModel):
 class DownloadRequest(BaseModel):
     source_id: str
     source_url: str
+    thumbnail_url: Optional[str] = None
 
 
 class DownloadResponse(BaseModel):
     original_key: str
+    thumbnail_url: Optional[str] = None
     success: bool
 
 
