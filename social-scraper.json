@@ -538,6 +538,10 @@
             {
               "name": "source_url",
               "value": "={{ $json.sourceUrl }}"
+            },
+            {
+              "name": "thumbnail_url",
+              "value": "={{ $json.thumbnailUrl }}"
             }
           ]
         },
@@ -562,7 +566,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Process SEMUA download results (bukan hanya first())\n// allItems[i] = download result video ke-i\n// videoCtxItems[i] = metadata video ke-i dari 'IF: Video Baru?'\nconst allItems = $input.all();\nconst videoCtxItems = $('IF: Video Baru?').all();\n\nconsole.log(`[Prepare] total downloads: ${allItems.length}, video contexts: ${videoCtxItems.length}`);\n\nreturn allItems.map((item, idx) => {\n  const downloadResult = item.json;\n  const videoCtx = (videoCtxItems[idx] || {}).json || {};\n\n  if (!downloadResult.success || !downloadResult.original_key) {\n    const reason = downloadResult.error || 'unknown';\n    console.log(`[Prepare] skip idx=${idx} — download failed: ${reason}`);\n    return { json: { _skip: true, skipReason: reason } };\n  }\n\n  return {\n    json: {\n      title: videoCtx.title || '',\n      description: videoCtx.caption || '',\n      thumbnailImages: videoCtx.thumbnailUrl || '',\n      videoUrl: downloadResult.original_key,\n      originalKey: downloadResult.original_key,\n      sourcePlatform: videoCtx.platform || '',\n      sourceId: videoCtx.sourceId || '',\n      sourceUrl: videoCtx.sourceUrl || '',\n      publishedAt: videoCtx.publishedAt || '',\n    }\n  };\n});"
+        "jsCode": "// Process SEMUA download results (bukan hanya first())\n// allItems[i] = download result video ke-i\n// videoCtxItems[i] = metadata video ke-i dari 'IF: Video Baru?'\nconst allItems = $input.all();\nconst videoCtxItems = $('IF: Video Baru?').all();\n\nconsole.log(`[Prepare] total downloads: ${allItems.length}, video contexts: ${videoCtxItems.length}`);\n\nreturn allItems.map((item, idx) => {\n  const downloadResult = item.json;\n  const videoCtx = (videoCtxItems[idx] || {}).json || {};\n\n  if (!downloadResult.success || !downloadResult.original_key) {\n    const reason = downloadResult.error || 'unknown';\n    console.log(`[Prepare] skip idx=${idx} — download failed: ${reason}`);\n    return { json: { _skip: true, skipReason: reason } };\n  }\n\n  return {\n    json: {\n      title: videoCtx.title || '',\n      description: videoCtx.caption || '',\n      thumbnailImages: downloadResult.thumbnail_url || videoCtx.thumbnailUrl || '',\n      videoUrl: downloadResult.original_key,\n      originalKey: downloadResult.original_key,\n      sourcePlatform: videoCtx.platform || '',\n      sourceId: videoCtx.sourceId || '',\n      sourceUrl: videoCtx.sourceUrl || '',\n      publishedAt: videoCtx.publishedAt || '',\n    }\n  };\n});"
       },
       "id": "9d6a01b6-937b-4cf4-976a-277da294bb9a",
       "name": "Prepare Create Video",
