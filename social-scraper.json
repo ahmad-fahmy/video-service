@@ -270,7 +270,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Ambil metadata dari node Parse Video List yang sesuai dengan item ini\nconst videoCtx = $(\"Parse Video List\").item.json;\nconst total = $input.item.json.meta?.pagination?.total || 0;\n\nreturn {\n  ...videoCtx,\n  isNew: total === 0,\n  existingCount: total,\n};"
+        "jsCode": "const dedupResults = $input.all();\nconst parsedVideos = $(\"Parse Video List\").all();\n\nreturn dedupResults.map((item, index) => {\n  const videoCtx = parsedVideos[index].json;\n  const response = item.json;\n  const total = response.meta?.pagination?.total || 0;\n  const dataLen = Array.isArray(response.data) ? response.data.length : 0;\n\n  const isDuplicate = total > 0 || dataLen > 0;\n\n  console.log(`[Dedup] sourceId=${videoCtx.sourceId} total=${total} dataLen=${dataLen} isDuplicate=${isDuplicate}`);\n\n  return {\n    json: {\n      ...videoCtx,\n      isNew: !isDuplicate,\n      existingCount: total || dataLen,\n    }\n  };\n});"
       },
       "id": "ea359299-0cf3-4652-bcc3-ac3ffbf63adb",
       "name": "Check Is New",
@@ -596,7 +596,8 @@
         "options": {
           "response": {
             "response": {
-              "responseFormat": "json"
+              "responseFormat": "json",
+              "neverError": true
             }
           },
           "timeout": 30000
@@ -609,7 +610,8 @@
       "position": [
         448,
         0
-      ]
+      ],
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
