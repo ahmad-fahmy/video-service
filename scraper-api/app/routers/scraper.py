@@ -17,9 +17,7 @@ from app.services import instagram as ig_service
 import requests
 from app.services import storage as storage_service
 
-router = APIRouter(tags=["scraper"])
-
-SettingsDep = Annotated[Settings, Depends(get_settings)]
+from app.services.notification import send_notification, get_wib_timestamp
 
 # yt-dlp format: best Instagram quality (native up to 1080p)
 _IG_FORMAT = "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best"
@@ -33,9 +31,13 @@ _YT_DLP_DOWNLOAD_FLAGS = [
     "--http-chunk-size", "10M",
 ]
 
+router = APIRouter(tags=["scraper"])
+
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+
 
 @router.post("/metadata", response_model=MetadataResponse)
-def metadata(body: MetadataRequest, settings: SettingsDep) -> MetadataResponse:
+async def metadata(body: MetadataRequest, settings: SettingsDep) -> MetadataResponse:
     """
     Fetch Instagram reel metadata for a profile URL.
 
@@ -45,8 +47,32 @@ def metadata(body: MetadataRequest, settings: SettingsDep) -> MetadataResponse:
     if not body.url:
         raise HTTPException(status_code=400, detail="url is required")
 
-    result = ig_service.fetch_reels_metadata(body.url, body.max_videos, body.video_offset, settings)
-    return MetadataResponse(**result)
+    try:
+        result = ig_service.fetch_reels_metadata(body.url, body.max_videos, body.video_offset, settings)
+        if result.get("returncode") != 0:
+            print(f"[metadata] scraping failed: {result.get('stderr')}", flush=True)
+            url = settings.base_url_cms + "video-management/scraping-histories?p[i]=0&p[s]=10&g[0][i]=status&g[0][v][0]=failed"
+            await send_notification(
+                template_code="IG_DOWNLOAD_FAILED",
+                title="[Video Automation Alert] Instagram Scraping Failed",
+                params=["FAILED", "Scraping", get_wib_timestamp(), url, body.url],
+                settings=settings
+            )
+            raise HTTPException(status_code=500, detail=result.get("stderr"))
+        
+        return MetadataResponse(**result)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        print(f"[metadata] error: {exc}", flush=True)
+        url = settings.base_url_cms + "video-management/scraping-histories?p[i]=0&p[s]=10&g[0][i]=status&g[0][v][0]=failed"
+        await send_notification(
+            template_code="IG_DOWNLOAD_FAILED",
+            title="[Video Automation Alert] Instagram Scraping Failed",
+            params=["FAILED", "Scraping", get_wib_timestamp(), url, body.url],
+            settings=settings
+        )
+        raise HTTPException(status_code=500, detail=str(exc))
 
 
 @router.post("/download", response_model=DownloadResponse)
