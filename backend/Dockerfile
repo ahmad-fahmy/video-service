@@ -21,6 +21,5 @@ COPY --from=builder /app/video-backend .
 COPY .env .env
 
 # Expose API port
-EXPOSE 9000
 
 CMD ["./video-backend"]
