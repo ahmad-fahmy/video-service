@@ -62,7 +62,6 @@ async def set_instagram_cookie(body: CookieRequest, settings: SettingsDep) -> Co
         raise
     except Exception as exc:
         print(f"[instagram/cookie] error: {exc}", flush=True)
-        # Send Notification (Template: SCRAPING_IG_COOKIE_FAILED)
         url = settings.base_url_cms + "video-management/scraping-histories?p[i]=0&p[s]=10&g[0][i]=status&g[0][v][0]=failed"
         await send_notification(
             template_code="IG_COOKIE_FAILED",
