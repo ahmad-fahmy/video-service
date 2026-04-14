@@ -2,6 +2,51 @@
   "name": "VideoReel — Social Media Scraper",
   "nodes": [
     {
+      "parameters": {
+        "jsCode": "// Konfigurasi Environment\n// Pilih salah satu: 'development', 'train', atau 'production'\nconst ENV = 'development';\n\nconst CONFIGS = {\n  development: {\n    baseUrl: 'https://devapi.ekahospital.com/vega',\n    apiKey: 'b90O9tpaAwTuOlBUJjYmvIXH4zbwORIe'\n  },\n  train: {\n    baseUrl: 'https://devapi.ekahospital.com/train',\n    apiKey: 'b90O9tpaAwTuOlBUJjYmvIXH4zbwORIe'\n  },\n  production: {\n    baseUrl: 'https://apigo.ekahospital.com',\n    apiKey: 'b90O9tpaAwTuOlBUJjYmvIXH4zbwORIe'\n  }\n};\n\nreturn CONFIGS[ENV];"
+      },
+      "id": "env-config-node-id",
+      "name": "Env Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2520,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "has-runid",
+              "leftValue": "={{ $json.runId }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-runid-node-id",
+      "name": "IF: Ada runId?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -1210,
+        520
+      ]
+    },
+    {
       "parameters": {},
       "id": "7908db74-5866-40e7-88e9-4467fa12582c",
       "name": "Manual Trigger",
@@ -33,13 +78,13 @@
     },
     {
       "parameters": {
-        "url": "https://devapi.ekahospital.com/vega/video-service/backend/api/social-accounts/pending",
+        "url": "={{ $node[\"Env Config\"].json.baseUrl }}/video-service/backend/api/social-accounts/pending",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "x-api-key",
-              "value": "b90O9tpaAwTuOlBUJjYmvIXH4zbwORIe"
+              "value": "={{ $node[\"Env Config\"].json.apiKey }}"
             }
           ]
         },
@@ -104,13 +149,13 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://devapi.ekahospital.com/vega/video-service/backend/api/scraping-runs",
+        "url": "={{ $node[\"Env Config\"].json.baseUrl }}/video-service/backend/api/scraping-runs",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "x-api-key",
-              "value": "b90O9tpaAwTuOlBUJjYmvIXH4zbwORIe"
+              "value": "={{ $node[\"Env Config\"].json.apiKey }}"
             }
           ]
         },
@@ -154,13 +199,13 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://devapi.ekahospital.com/vega/video-service/scraper/metadata",
+        "url": "={{ $node[\"Env Config\"].json.baseUrl }}/video-service/scraper/metadata",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "x-api-key",
-              "value": "b90O9tpaAwTuOlBUJjYmvIXH4zbwORIe"
+              "value": "={{ $node[\"Env Config\"].json.apiKey }}"
             }
           ]
         },
@@ -245,13 +290,13 @@
     },
     {
       "parameters": {
-        "url": "=https://devapi.ekahospital.com/vega/portal/v1/videos?source_platform={{ $json.platform }}&source_id={{ $json.sourceId }}&limit=1",
+        "url": "={{ $node[\"Env Config\"].json.baseUrl }}/portal/v1/videos?source_platform={{ $json.platform }}&source_id={{ $json.sourceId }}&limit=1",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "x-api-key",
-              "value": "b90O9tpaAwTuOlBUJjYmvIXH4zbwORIe"
+              "value": "={{ $node[\"Env Config\"].json.apiKey }}"
             }
           ]
         },
@@ -351,13 +396,13 @@
     {
       "parameters": {
         "method": "PATCH",
-        "url": "=https://devapi.ekahospital.com/vega/video-service/backend/api/scraping-runs/{{ $json.runId }}",
+        "url": "={{ $node[\"Env Config\"].json.baseUrl }}/video-service/backend/api/scraping-runs/{{ $json.runId }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "x-api-key",
-              "value": "b90O9tpaAwTuOlBUJjYmvIXH4zbwORIe"
+              "value": "={{ $node[\"Env Config\"].json.apiKey }}"
             }
           ]
         },
@@ -378,13 +423,13 @@
     {
       "parameters": {
         "method": "PUT",
-        "url": "=https://devapi.ekahospital.com/vega/video-service/backend/api/social-accounts/{{ $('Hitung Statistik').first().json.accountId }}",
+        "url": "={{ $node[\"Env Config\"].json.baseUrl }}/video-service/backend/api/social-accounts/{{ $('Hitung Statistik').first().json.accountId }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "x-api-key",
-              "value": "b90O9tpaAwTuOlBUJjYmvIXH4zbwORIe"
+              "value": "={{ $node[\"Env Config\"].json.apiKey }}"
             }
           ]
         },
@@ -415,13 +460,13 @@
     {
       "parameters": {
         "method": "PATCH",
-        "url": "=https://devapi.ekahospital.com/vega/video-service/backend/api/scraping-runs/{{ $json.runId }}",
+        "url": "={{ $node[\"Env Config\"].json.baseUrl }}/video-service/backend/api/scraping-runs/{{ $json.runId }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "x-api-key",
-              "value": "b90O9tpaAwTuOlBUJjYmvIXH4zbwORIe"
+              "value": "={{ $node[\"Env Config\"].json.apiKey }}"
             }
           ]
         },
@@ -477,13 +522,13 @@
     {
       "parameters": {
         "method": "PATCH",
-        "url": "=https://devapi.ekahospital.com/vega/video-service/backend/api/scraping-runs/{{ $json.runId }}",
+        "url": "={{ $node[\"Env Config\"].json.baseUrl }}/video-service/backend/api/scraping-runs/{{ $json.runId }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "x-api-key",
-              "value": "b90O9tpaAwTuOlBUJjYmvIXH4zbwORIe"
+              "value": "={{ $node[\"Env Config\"].json.apiKey }}"
             }
           ]
         },
@@ -518,13 +563,13 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://devapi.ekahospital.com/vega/video-service/scraper/download",
+        "url": "={{ $node[\"Env Config\"].json.baseUrl }}/video-service/scraper/download",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "x-api-key",
-              "value": "b90O9tpaAwTuOlBUJjYmvIXH4zbwORIe"
+              "value": "={{ $node[\"Env Config\"].json.apiKey }}"
             }
           ]
         },
@@ -580,13 +625,13 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://devapi.ekahospital.com/vega/portal/v1/videos",
+        "url": "={{ $node[\"Env Config\"].json.baseUrl }}/portal/v1/videos",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "x-api-key",
-              "value": "b90O9tpaAwTuOlBUJjYmvIXH4zbwORIe"
+              "value": "={{ $node[\"Env Config\"].json.apiKey }}"
             }
           ]
         },
@@ -651,6 +696,17 @@
       "main": [
         [
           {
+            "node": "Env Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Env Config": {
+      "main": [
+        [
+          {
             "node": "Get Pending Accounts",
             "type": "main",
             "index": 0
@@ -662,7 +718,7 @@
       "main": [
         [
           {
-            "node": "Get Pending Accounts",
+            "node": "Env Config",
             "type": "main",
             "index": 0
           }
@@ -926,6 +982,17 @@
       "main": [
         [
           {
+            "node": "IF: Ada runId?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Ada runId?": {
+      "main": [
+        [
+          {
             "node": "Update Run (Error)",
             "type": "main",
             "index": 0
@@ -948,7 +1015,7 @@
       "main": [
         [
           {
-            "node": "Get Pending Accounts",
+            "node": "Env Config",
             "type": "main",
             "index": 0
           }
