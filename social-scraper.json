@@ -68,7 +68,7 @@
         }
       },
       "id": "92815829-cb26-4c73-810c-2e482eb5df1a",
-      "name": "Schedule (Tiap 1 Jam)",
+      "name": "Schedule (Tiap 1 Hari)",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.1,
       "position": [
@@ -78,13 +78,13 @@
     },
     {
       "parameters": {
-        "url": "={{ $node[\"Env Config\"].json.baseUrl }}/video-service/backend/api/social-accounts/pending",
+        "url": "={{ $(\"Env Config\").first().json.baseUrl }}/video-service/backend/api/social-accounts/pending",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "x-api-key",
-              "value": "={{ $node[\"Env Config\"].json.apiKey }}"
+              "value": "={{ $(\"Env Config\").first().json.apiKey }}"
             }
           ]
         },
@@ -149,13 +149,13 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $node[\"Env Config\"].json.baseUrl }}/video-service/backend/api/scraping-runs",
+        "url": "={{ $(\"Env Config\").first().json.baseUrl }}/video-service/backend/api/scraping-runs",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "x-api-key",
-              "value": "={{ $node[\"Env Config\"].json.apiKey }}"
+              "value": "={{ $(\"Env Config\").first().json.apiKey }}"
             }
           ]
         },
@@ -199,13 +199,13 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $node[\"Env Config\"].json.baseUrl }}/video-service/scraper/metadata",
+        "url": "={{ $(\"Env Config\").first().json.baseUrl }}/video-service/scraper/metadata",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "x-api-key",
-              "value": "={{ $node[\"Env Config\"].json.apiKey }}"
+              "value": "={{ $(\"Env Config\").first().json.apiKey }}"
             }
           ]
         },
@@ -290,13 +290,13 @@
     },
     {
       "parameters": {
-        "url": "={{ $node[\"Env Config\"].json.baseUrl }}/portal/v1/videos?source_platform={{ $json.platform }}&source_id={{ $json.sourceId }}&limit=1",
+        "url": "={{ $(\"Env Config\").first().json.baseUrl }}/portal/v1/videos?source_platform={{ $json.platform }}&source_id={{ $json.sourceId }}&limit=1",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "x-api-key",
-              "value": "={{ $node[\"Env Config\"].json.apiKey }}"
+              "value": "={{ $(\"Env Config\").first().json.apiKey }}"
             }
           ]
         },
@@ -396,13 +396,13 @@
     {
       "parameters": {
         "method": "PATCH",
-        "url": "={{ $node[\"Env Config\"].json.baseUrl }}/video-service/backend/api/scraping-runs/{{ $json.runId }}",
+        "url": "={{ $(\"Env Config\").first().json.baseUrl }}/video-service/backend/api/scraping-runs/{{ $json.runId }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "x-api-key",
-              "value": "={{ $node[\"Env Config\"].json.apiKey }}"
+              "value": "={{ $(\"Env Config\").first().json.apiKey }}"
             }
           ]
         },
@@ -423,13 +423,13 @@
     {
       "parameters": {
         "method": "PUT",
-        "url": "={{ $node[\"Env Config\"].json.baseUrl }}/video-service/backend/api/social-accounts/{{ $('Hitung Statistik').first().json.accountId }}",
+        "url": "={{ $(\"Env Config\").first().json.baseUrl }}/video-service/backend/api/social-accounts/{{ $('Hitung Statistik').first().json.accountId }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "x-api-key",
-              "value": "={{ $node[\"Env Config\"].json.apiKey }}"
+              "value": "={{ $(\"Env Config\").first().json.apiKey }}"
             }
           ]
         },
@@ -460,13 +460,13 @@
     {
       "parameters": {
         "method": "PATCH",
-        "url": "={{ $node[\"Env Config\"].json.baseUrl }}/video-service/backend/api/scraping-runs/{{ $json.runId }}",
+        "url": "={{ $(\"Env Config\").first().json.baseUrl }}/video-service/backend/api/scraping-runs/{{ $json.runId }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "x-api-key",
-              "value": "={{ $node[\"Env Config\"].json.apiKey }}"
+              "value": "={{ $(\"Env Config\").first().json.apiKey }}"
             }
           ]
         },
@@ -522,13 +522,13 @@
     {
       "parameters": {
         "method": "PATCH",
-        "url": "={{ $node[\"Env Config\"].json.baseUrl }}/video-service/backend/api/scraping-runs/{{ $json.runId }}",
+        "url": "={{ $(\"Env Config\").first().json.baseUrl }}/video-service/backend/api/scraping-runs/{{ $json.runId }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "x-api-key",
-              "value": "={{ $node[\"Env Config\"].json.apiKey }}"
+              "value": "={{ $(\"Env Config\").first().json.apiKey }}"
             }
           ]
         },
@@ -563,13 +563,13 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $node[\"Env Config\"].json.baseUrl }}/video-service/scraper/download",
+        "url": "={{ $(\"Env Config\").first().json.baseUrl }}/video-service/scraper/download",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "x-api-key",
-              "value": "={{ $node[\"Env Config\"].json.apiKey }}"
+              "value": "={{ $(\"Env Config\").first().json.apiKey }}"
             }
           ]
         },
@@ -625,13 +625,13 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $node[\"Env Config\"].json.baseUrl }}/portal/v1/videos",
+        "url": "={{ $(\"Env Config\").first().json.baseUrl }}/portal/v1/videos",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "x-api-key",
-              "value": "={{ $node[\"Env Config\"].json.apiKey }}"
+              "value": "={{ $(\"Env Config\").first().json.apiKey }}"
             }
           ]
         },
@@ -674,8 +674,8 @@
     },
     {
       "parameters": {
-        "httpMethod": "POST",
-        "path": "social-scraper-trigger",
+        "httpMethod": "GET",
+        "path": "scraper",
         "responseMode": "lastNode",
         "options": {}
       },
@@ -714,7 +714,7 @@
         ]
       ]
     },
-    "Schedule (Tiap 1 Jam)": {
+    "Schedule (Tiap 1 Hari)": {
       "main": [
         [
           {
