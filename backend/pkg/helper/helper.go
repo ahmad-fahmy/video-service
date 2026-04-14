@@ -86,6 +86,7 @@ func HitCallback(url string, payload interface{}) error {
 	data, _ := json.Marshal(payload)
 	req, _ := http.NewRequest(http.MethodPut, url, bytes.NewBuffer(data))
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("x-api-key", os.Getenv("PORTAL_X_API_KEY"))
 	req.Header.Set("Authorization", "Basic "+os.Getenv("PORTAL_API_KEY"))
 
 	fmt.Printf("[Callback] curl", "curl -X PUT "+url+" -H 'Content-Type: application/json' -H 'Authorization: Basic "+os.Getenv("PORTAL_API_KEY")+"' -d '"+string(data)+"'")
