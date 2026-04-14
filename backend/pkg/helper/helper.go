@@ -88,7 +88,7 @@ func HitCallback(url string, payload interface{}) error {
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Basic "+os.Getenv("PORTAL_API_KEY"))
 
-	fmt.Println("[Callback] curl", "curl -X PUT "+url+" -H 'Content-Type: application/json' -H 'Authorization: Basic "+os.Getenv("PORTAL_API_KEY")+"' -d '"+string(data)+"'")
+	fmt.Printf("[Callback] curl", "curl -X PUT "+url+" -H 'Content-Type: application/json' -H 'Authorization: Basic "+os.Getenv("PORTAL_API_KEY")+"' -d '"+string(data)+"'")
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -96,7 +96,6 @@ func HitCallback(url string, payload interface{}) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 400 {
-		fmt.Println("[Callback] curl", "curl -X PUT "+url+" -H 'Content-Type: application/json' -H 'Authorization: Basic "+os.Getenv("PORTAL_API_KEY")+"' -d '"+string(data)+"'")
 		return fmt.Errorf("bad status: %s", resp.Status)
 	}
 	return nil

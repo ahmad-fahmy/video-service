@@ -168,6 +168,7 @@ func ProcessTranscoding(job *domain.TranscodingJob) {
 		VideoVersion:  version,
 		VideoDuration: duration,
 	}); err != nil {
+		fmt.Printf("Callback URL: %s\n", callbackURL)
 		fmt.Printf("[%s] callback failed: %v\n", job.VideoCode, err)
 		MarkCallbackFailed(job, fmt.Sprintf("callback failed: %v", err))
 	}
