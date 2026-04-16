@@ -60,6 +60,7 @@ func StartKafkaWorker() {
 		cancel()
 	}()
 
+	var transcodeSemaphore = make(chan struct{}, 2)
 	fmt.Printf("Worker Listening on topic: %s\n", transcodingTopic)
 	for {
 		m, err := reader.ReadMessage(ctx)
@@ -100,7 +101,13 @@ func StartKafkaWorker() {
 			fmt.Printf("[%s] Job reset to PENDING in DB\n", job.VideoCode)
 		}
 
-		go ProcessTranscoding(&job)
+		// Process with concurrency limit of 1
+		go func(j domain.TranscodingJob) {
+			fmt.Printf("[%s] Job queued. Waiting for available slot...\n", j.VideoCode)
+			transcodeSemaphore <- struct{}{}
+			defer func() { <-transcodeSemaphore }()
+			ProcessTranscoding(&j)
+		}(job)
 	}
 }
 
@@ -150,8 +157,7 @@ func ProcessTranscoding(job *domain.TranscodingJob) {
 	// Success!
 	version := domain.VideoVersion{
 		Video360pUrl: mp4URLs[domain.VideoQuality360p],
-		Video720pUrl: job.VideoURL,
-		// Video720pUrl:  mp4URLs[domain.VideoQuality720p],
+		Video720pUrl: mp4URLs[domain.VideoQuality720p],
 		// Video1080pUrl: mp4URLs[domain.VideoQuality1080p],
 	}
 	versionJSON, _ := json.Marshal(version)
@@ -169,6 +175,7 @@ func ProcessTranscoding(job *domain.TranscodingJob) {
 		VideoVersion:  version,
 		VideoDuration: duration,
 	}); err != nil {
+		fmt.Printf("Callback URL: %s\n", callbackURL)
 		fmt.Printf("[%s] callback failed: %v\n", job.VideoCode, err)
 		MarkCallbackFailed(job, fmt.Sprintf("callback failed: %v", err))
 	}

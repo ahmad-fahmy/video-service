@@ -1,0 +1,295 @@
+{
+  "name": "VideoReel \u2014 Social Media Scraper - ERROR HANDLER",
+  "nodes": [
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "has-runid",
+              "leftValue": "={{ $json.runId }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-runid-node-id",
+      "name": "IF: Ada runId?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -1210,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nlet runId = '';\ntry { runId = $('Merge Run Context').first().json.runId || ''; } catch(e) {}\ntry { if (!runId) runId = $('Create Scraping Run').first().json.id || ''; } catch(e) {}\n\nconst input = $input.first().json;\nlet errMsg = 'workflow error';\nlet extNode = 'unknown';\n\nif (input.execution && input.execution.error) {\n  const err = input.execution.error;\n  errMsg = err.description || err.message || JSON.stringify(err);\n  extNode = input.execution.lastNodeExecuted || err.node?.name || 'unknown';\n} else if (input.error) {\n  errMsg = input.error.message || input.error.description || 'workflow error';\n  extNode = input.error.node?.name || input.node?.name || 'unknown';\n}\n\nconsole.log(`[Scraper] error handler: runId=${runId}, node=${extNode}, err=${errMsg}`);\n\nreturn [{ json: { runId: runId, errorMsg: `[${extNode}] ${errMsg}` } }];\n"
+      },
+      "id": "3d7e07f7-f832-42f6-b117-eb9b8a971922",
+      "name": "Error Handler",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1312,
+        528
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "e674a261-0b5c-4c74-98ae-76dc03456789",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1536,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $(\"Env Config\").first().json.baseUrl }}/video-service/backend/api/scraping-runs/{{ $json.runId }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{ $(\"Env Config\").first().json.apiKey }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "status",
+              "value": "failed"
+            },
+            {
+              "name": "error_log",
+              "value": "={{ $json.errorMsg }}"
+            },
+            {
+              "name": "execution_url",
+              "value": "={{ \"https://flowscr.ekahospital.com/workflow/PB63ZBkTznZVZqlk/executions/\" + $execution.id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "145285ed-8ded-4a3c-867c-3f4383566a3f",
+      "name": "Update Run (Error)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1104,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Konfigurasi Environment\n// Pilih salah satu: 'development', 'train', atau 'production'\nconst ENV = 'development';\n\nconst CONFIGS = {\n  development: {\n    baseUrl: 'https://devapi.ekahospital.com/vega',\n    apiKey: 'b90O9tpaAwTuOlBUJjYmvIXH4zbwORIe'\n  },\n  train: {\n    baseUrl: 'https://devapi.ekahospital.com/train',\n    apiKey: 'b90O9tpaAwTuOlBUJjYmvIXH4zbwORIe'\n  },\n  production: {\n    baseUrl: 'https://apigo.ekahospital.com',\n    apiKey: 'b90O9tpaAwTuOlBUJjYmvIXH4zbwORIe'\n  }\n};\n\nreturn CONFIGS[ENV];"
+      },
+      "id": "env-config-error-node-id",
+      "name": "Env Config (Error)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1210,
+        750
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Env Config (Error)').first().json.baseUrl }}/video-service/backend/api/scraping-runs?status=running&perPage=1&order=id_desc",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{ $('Env Config (Error)').first().json.apiKey }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "get-latest-running-run-node-id",
+      "name": "Get Latest Running Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -990,
+        750
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\n\nlet errorMsg = 'Unknown fallback error';\ntry {\n  errorMsg = $(\"Error Handler\").first().json.errorMsg || errorMsg;\n} catch (e) {}\n\nlet runId = '';\nif (response.data && Array.isArray(response.data) && response.data.length > 0) {\n  runId = response.data[0].id;\n} else if (response.data && response.data.id) {\n  runId = response.data.id;\n}\n\nif (!runId) {\n  console.log('[Scraper] Failed to find any running run as fallback.');\n  return [{ json: { skipped: true, reason: 'No running run found' } }];\n}\n\nreturn [{ \n  json: { \n    runId: runId, \n    errorMsg: errorMsg \n  } \n}];"
+      },
+      "id": "parse-latest-run-id-node",
+      "name": "Parse Latest Running Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -770,
+        750
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $(\"Env Config (Error)\").first().json.baseUrl }}/video-service/backend/api/scraping-runs/{{ $json.runId }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{ $(\"Env Config (Error)\").first().json.apiKey }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "status",
+              "value": "failed"
+            },
+            {
+              "name": "error_log",
+              "value": "={{ $json.errorMsg }}"
+            },
+            {
+              "name": "execution_url",
+              "value": "={{ \"https://flowscr.ekahospital.com/workflow/PB63ZBkTznZVZqlk/executions/\" + $execution.id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "update-run-error-fallback-id",
+      "name": "Update Run (Error Fallback)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -550,
+        750
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error Handler": {
+      "main": [
+        [
+          {
+            "node": "IF: Ada runId?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Ada runId?": {
+      "main": [
+        [
+          {
+            "node": "Update Run (Error)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Env Config (Error)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Env Config (Error)": {
+      "main": [
+        [
+          {
+            "node": "Get Latest Running Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Latest Running Run": {
+      "main": [
+        [
+          {
+            "node": "Parse Latest Running Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Latest Running Run": {
+      "main": [
+        [
+          {
+            "node": "Update Run (Error Fallback)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "c860a672-00a2-461e-a648-4207e8238ae0",
+  "meta": {
+    "instanceId": "b6daf5071c38dad86523d81c285439adf09369d64656ca51a018b0dedf41323f"
+  },
+  "id": "error-handler-workflow-id",
+  "tags": [
+    {
+      "updatedAt": "2026-03-11T04:20:03.045Z",
+      "createdAt": "2026-03-11T04:20:03.045Z",
+      "id": "x52mIt6OYlqSajce",
+      "name": "scraper"
+    },
+    {
+      "updatedAt": "2026-03-11T04:20:03.038Z",
+      "createdAt": "2026-03-11T04:20:03.038Z",
+      "id": "ife9TjQ38kOduLOY",
+      "name": "videoreel"
+    }
+  ]
+}

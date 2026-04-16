@@ -1,0 +1,922 @@
+{
+  "name": "VideoReel \u2014 Social Media Scraper",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "// Konfigurasi Environment\n// Pilih salah satu: 'development', 'train', atau 'production'\nconst ENV = 'development';\n\nconst CONFIGS = {\n  development: {\n    baseUrl: 'https://devapi.ekahospital.com/vega',\n    apiKey: 'b90O9tpaAwTuOlBUJjYmvIXH4zbwORIe'\n  },\n  train: {\n    baseUrl: 'https://devapi.ekahospital.com/train',\n    apiKey: 'b90O9tpaAwTuOlBUJjYmvIXH4zbwORIe'\n  },\n  production: {\n    baseUrl: 'https://apigo.ekahospital.com',\n    apiKey: 'b90O9tpaAwTuOlBUJjYmvIXH4zbwORIe'\n  }\n};\n\nreturn CONFIGS[ENV];"
+      },
+      "id": "env-config-node-id",
+      "name": "Env Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2520,
+        320
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "7908db74-5866-40e7-88e9-4467fa12582c",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -2640,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours"
+            }
+          ]
+        }
+      },
+      "id": "92815829-cb26-4c73-810c-2e482eb5df1a",
+      "name": "Schedule (Tiap 1 Hari)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -2640,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $(\"Env Config\").first().json.baseUrl }}/video-service/backend/api/social-accounts/pending",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{ $(\"Env Config\").first().json.apiKey }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "5afb33eb-7313-4da1-ab98-352ba82c6b6c",
+      "name": "Get Pending Accounts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -2416,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ekstrak array accounts dari response API (standardized format)\n// Return satu item per account (n8n akan process masing-masing)\nconst accounts = $input.first().json.data || [];\n\nif (accounts.length === 0) {\n  // Return sentinel item agar flow tidak error\n  return [{ json: { _empty: true, message: 'Tidak ada account yang perlu di-scrape' } }];\n}\n\nconsole.log(`[Scraper] Ditemukan ${accounts.length} account pending scraping`);\n\nreturn accounts.map(account => ({\n  json: {\n    _empty: false,\n    accountId: account.id,\n    platform: account.platform,\n    accountUrl: account.account_url,\n    accountHandle: account.account_handle,\n    maxVideos: account.max_videos || 10,\n    scrapeIntervalHours: account.scrape_interval_hours || 24,\n    videoOffset: account.video_offset || 0,\n  }\n}));"
+      },
+      "id": "161d4e20-a104-4f5f-961b-746dbf7dedf6",
+      "name": "Extract Accounts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2208,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "check-empty",
+              "leftValue": "={{ $json._empty }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f063187c-4c84-426a-b6b1-5a7eac73b1b8",
+      "name": "IF: Ada Accounts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -1984,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $(\"Env Config\").first().json.baseUrl }}/video-service/backend/api/scraping-runs",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{ $(\"Env Config\").first().json.apiKey }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "platform",
+              "value": "={{ $json.platform }}"
+            },
+            {
+              "name": "social_account_id",
+              "value": "={{ $json.accountId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "43ca1981-3a60-443c-863a-da27afea2374",
+      "name": "Create Scraping Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1760,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Konfigurasi n8n base URL (Ubah di sini untuk Production)\nconst N8N_BASE_URL = \"https://flowscr.ekahospital.com\";\nconst workflowId = \"PB63ZBkTznZVZqlk\";\nconst executionUrl = `${N8N_BASE_URL}/workflow/${workflowId}/executions/${$execution.id}`;\n\n// Ambil runId dari response node Create Scraping Run\nconst runId = $input.item.json.data.id;\n// Ambil data account dari node Loop Accounts yang sesuai dengan iterasi ini\nconst account = $(\"Loop Accounts\").item.json;\n\nreturn {\n  runId,\n  accountId: account.accountId,\n  platform: account.platform,\n  accountUrl: account.accountUrl,\n  accountHandle: account.accountHandle,\n  maxVideos: account.maxVideos,\n  videoOffset: account.videoOffset,\n  executionUrl,\n};"
+      },
+      "id": "cd626ef1-eb08-4298-8f43-d58f458b5fd5",
+      "name": "Merge Run Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1536,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $(\"Env Config\").first().json.baseUrl }}/video-service/scraper/metadata",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{ $(\"Env Config\").first().json.apiKey }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "url",
+              "value": "={{ $json.accountUrl }}"
+            },
+            {
+              "name": "max_videos",
+              "value": "={{ $json.maxVideos }}"
+            },
+            {
+              "name": "platform",
+              "value": "={{ $json.platform }}"
+            },
+            {
+              "name": "video_offset",
+              "value": "={{ $json.videoOffset }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 130000
+        }
+      },
+      "id": "e738f28d-a9c2-44fd-b1be-bf59f3ef7c49",
+      "name": "Fetch Video Metadata (yt-dlp)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1328,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse JSONL output dari yt-dlp (satu JSON per baris)\n// Return satu item per video yang perlu di-check dedup\n\nconst input = $input.first().json;\nconst stdout = input.stdout || '';\nconst runId = $('Merge Run Context').first().json.runId;\nconst platform = $('Merge Run Context').first().json.platform;\nconst accountId = $('Merge Run Context').first().json.accountId;\n\nif (!stdout || stdout.trim() === '') {\n  console.log('[Scraper] yt-dlp output kosong');\n  return [{ json: { _empty: true, runId, platform, videosFound: 0 } }];\n}\n\n// Platform prefix untuk source_id\nconst prefixMap = { youtube: 'yt', instagram: 'ig', tiktok: 'tt' };\nconst prefix = prefixMap[platform] || platform.substring(0, 2);\n\nconst lines = stdout.trim().split('\\n').filter(l => l.trim() && !l.startsWith('{\"_error'));\nconst videos = [];\n\nfor (const line of lines) {\n  try {\n    const video = JSON.parse(line);\n    if (!video.id) continue;\n\n    const sourceId = `${prefix}_${video.id}`;\n    videos.push({\n      json: {\n        runId,\n        platform,\n        accountId,\n        sourceId,\n        rawId: video.id,\n        title: video.title || '',\n        caption: video.description || '',\n        hashtags: video.tags || [],\n        duration: video.duration || 0,\n        sourceUrl: video.webpage_url || video.url || `https://www.youtube.com/watch?v=${video.id}`,\n        thumbnailUrl: video.thumbnail || '',\n        publishedAt: video.timestamp ? new Date(video.timestamp * 1000).toISOString() : (video.upload_date ? new Date(video.upload_date.replace(/(\\d{4})(\\d{2})(\\d{2})/, '$1-$2-$3')).toISOString() : ''),\n      }\n    });\n  } catch (e) {\n    console.log(`[Scraper] Skip baris invalid: ${e.message}`);\n  }\n}\n\nif (videos.length === 0) {\n  return [{ json: { _empty: true, runId, platform, videosFound: 0 } }];\n}\n\nconsole.log(`[Scraper] ${platform}: ditemukan ${videos.length} video dari yt-dlp`);\nreturn videos;"
+      },
+      "id": "7aab5f2f-74ff-4ea9-829f-7fec5b37f95a",
+      "name": "Parse Video List",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1104,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "check-empty-videos",
+              "leftValue": "={{ $json._empty }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1347d33d-fe02-4950-87c4-758f3b97dce8",
+      "name": "IF: Ada Video?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -880,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $(\"Env Config\").first().json.baseUrl }}/portal/v1/videos?source_platform={{ $json.platform }}&source_id={{ $json.sourceId }}&limit=1",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{ $(\"Env Config\").first().json.apiKey }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "fe3e2339-eba0-4a56-a86e-303d3f514e07",
+      "name": "Dedup Check",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -656,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const dedupResults = $input.all();\nconst parsedVideos = $(\"Parse Video List\").all();\n\nreturn dedupResults.map((item, index) => {\n  const videoCtx = parsedVideos[index].json;\n  const response = item.json;\n  const total = response.meta?.pagination?.total || 0;\n  const dataLen = Array.isArray(response.data) ? response.data.length : 0;\n\n  const isDuplicate = total > 0 || dataLen > 0;\n\n  console.log(`[Dedup] sourceId=${videoCtx.sourceId} total=${total} dataLen=${dataLen} isDuplicate=${isDuplicate}`);\n\n  return {\n    json: {\n      ...videoCtx,\n      isNew: !isDuplicate,\n      existingCount: total || dataLen,\n    }\n  };\n});"
+      },
+      "id": "ea359299-0cf3-4652-bcc3-ac3ffbf63adb",
+      "name": "Check Is New",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -448,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "is-new",
+              "leftValue": "={{ $json.isNew }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "86e18963-39ae-45b5-be27-59dd2249c968",
+      "name": "IF: Video Baru?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -224,
+        112
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "4e7d8489-946a-4f90-baa4-63d48615ba7c",
+      "name": "Skip (Sudah Ada)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        0,
+        208
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "fb576a42-8c2d-4d9d-b6f2-c42e8c7e7c2f",
+      "name": "Merge Results",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        672,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Karena account diproses satu per satu (Loop Accounts batch=1),\n// kita bisa langsung ambil context dari Merge Run Context\nconst runCtx = $(\"Merge Run Context\").first().json;\nconst executionUrl = runCtx.executionUrl || \"\";\nconst runId = runCtx.runId || \"\";\nconst platform = runCtx.platform || \"\";\nconst videoOffset = runCtx.videoOffset || 0;\nconst accountId = runCtx.accountId || \"\";\n\nconst allItems = $input.all();\nlet videosNew = 0;\nlet videosSkipped = 0;\nlet videosFailed = 0;\n\nfor (const item of allItems) {\n  const j = item.json;\n  // Item dari POST /api/videos punya field data dengan response portal\n  // ResponseVideos dari portal punya field: id, code, title, slug, dll\n  if (j.data?.id || j.data?.code || j.code) {\n    videosNew++;\n  } else if (j._skip) {\n    videosFailed++;\n  } else if (j.isNew === false) {\n    videosSkipped++;\n  } else {\n    videosSkipped++;\n  }\n}\n\nconst status = videosFailed > 0 && videosNew === 0 ? \"failed\" : videosFailed > 0 ? \"partial\" : \"completed\";\nconst newVideoOffset = videoOffset + videosNew;\n\nreturn [{\n  json: {\n    runId,\n    accountId,\n    platform,\n    videosFound: allItems.length,\n    videosNew,\n    videosSkipped,\n    videosFailed,\n    status,\n    newVideoOffset,\n    executionUrl,\n  }\n}];"
+      },
+      "id": "666ff769-261c-4d0c-ae74-47d55d55e51f",
+      "name": "Hitung Statistik",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $(\"Env Config\").first().json.baseUrl }}/video-service/backend/api/scraping-runs/{{ $json.runId }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{ $(\"Env Config\").first().json.apiKey }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"status\": $json.status, \"videos_found\": $json.videosFound, \"videos_new\": $json.videosNew, \"videos_skipped\": $json.videosSkipped, \"videos_failed\": $json.videosFailed, \"execution_url\": $json.executionUrl } }}",
+        "options": {}
+      },
+      "id": "1db55bc2-ae42-4893-ae2d-fd80989dd163",
+      "name": "Update Scraping Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1104,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $(\"Env Config\").first().json.baseUrl }}/video-service/backend/api/social-accounts/{{ $('Hitung Statistik').first().json.accountId }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{ $(\"Env Config\").first().json.apiKey }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "last_scraped_at",
+              "value": "={{ new Date().toISOString() }}"
+            },
+            {
+              "name": "video_offset",
+              "value": "={{ $json.newVideoOffset }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "99baf9ed-cbcd-4cef-a630-55b66efd2cf4",
+      "name": "Update last_scraped_at",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1328,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $(\"Env Config\").first().json.baseUrl }}/video-service/backend/api/scraping-runs/{{ $json.runId }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{ $(\"Env Config\").first().json.apiKey }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"status\": \"completed\", \"videos_found\": 0, \"videos_new\": 0, \"videos_skipped\": 0, \"videos_failed\": 0, \"execution_url\": \"https://flowscr.ekahospital.com/workflow/PB63ZBkTznZVZqlk/executions/\" + $execution.id } }}",
+        "options": {}
+      },
+      "id": "a9d0a10f-ed6d-42c1-b36e-5482821df988",
+      "name": "Update Run (Empty)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -656,
+        368
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "e34f531d-6c3c-4a73-9247-e4e28365c514",
+      "name": "Tidak Ada Account",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        -1760,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $(\"Env Config\").first().json.baseUrl }}/video-service/scraper/download",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{ $(\"Env Config\").first().json.apiKey }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "source_id",
+              "value": "={{ $json.sourceId }}"
+            },
+            {
+              "name": "source_url",
+              "value": "={{ $json.sourceUrl }}"
+            },
+            {
+              "name": "thumbnail_url",
+              "value": "={{ $json.thumbnailUrl }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 620000
+        }
+      },
+      "id": "148eb8ca-da76-4e9f-b99f-d11ea96845d5",
+      "name": "Download & Upload ke S3",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        0,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process SEMUA download results (bukan hanya first())\n// allItems[i] = download result video ke-i\n// videoCtxItems[i] = metadata video ke-i dari 'IF: Video Baru?'\nconst allItems = $input.all();\nconst videoCtxItems = $('IF: Video Baru?').all();\n\nconsole.log(`[Prepare] total downloads: ${allItems.length}, video contexts: ${videoCtxItems.length}`);\n\nreturn allItems.map((item, idx) => {\n  const downloadResult = item.json;\n  const videoCtx = (videoCtxItems[idx] || {}).json || {};\n\n  if (!downloadResult.success || !downloadResult.original_key) {\n    const reason = downloadResult.error || 'unknown';\n    console.log(`[Prepare] skip idx=${idx} \u2014 download failed: ${reason}`);\n    return { json: { _skip: true, skipReason: reason } };\n  }\n\n  return {\n    json: {\n      title: videoCtx.title || '',\n      description: videoCtx.caption || '',\n      thumbnailImages: downloadResult.thumbnail_url || videoCtx.thumbnailUrl || '',\n      videoUrl: downloadResult.original_key,\n      originalKey: downloadResult.original_key,\n      sourcePlatform: videoCtx.platform || '',\n      sourceId: videoCtx.sourceId || '',\n      sourceUrl: videoCtx.sourceUrl || '',\n      publishedAt: videoCtx.publishedAt || '',\n    }\n  };\n});"
+      },
+      "id": "9d6a01b6-937b-4cf4-976a-277da294bb9a",
+      "name": "Prepare Create Video",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $(\"Env Config\").first().json.baseUrl }}/portal/v1/videos",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{ $(\"Env Config\").first().json.apiKey }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: $json.title, description: $json.description, sourcePlatform: $json.sourcePlatform, sourceId: $json.sourceId, sourceUrl: $json.sourceUrl, originalKey: $json.originalKey, thumbnailImages: $json.thumbnailImages, videoUrl: $json.videoUrl, publishedAt: $json.publishedAt }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "70ba9430-d3ce-4713-a42b-1370c3aef8f6",
+      "name": "POST /api/videos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "c0a5b123-d4e5-4f67-8901-23456789abcd",
+      "name": "Loop Accounts",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -1872,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "scraper",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "a1b2c3d4-e5f6-7890-abcd-webhook12345",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -2640,
+        560
+      ],
+      "webhookId": "social-scraper-trigger"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Env Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Env Config": {
+      "main": [
+        [
+          {
+            "node": "Get Pending Accounts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule (Tiap 1 Hari)": {
+      "main": [
+        [
+          {
+            "node": "Env Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Pending Accounts": {
+      "main": [
+        [
+          {
+            "node": "Extract Accounts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Accounts": {
+      "main": [
+        [
+          {
+            "node": "IF: Ada Accounts?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Ada Accounts?": {
+      "main": [
+        [
+          {
+            "node": "Loop Accounts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tidak Ada Account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Accounts": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Create Scraping Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Scraping Run": {
+      "main": [
+        [
+          {
+            "node": "Merge Run Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Run Context": {
+      "main": [
+        [
+          {
+            "node": "Fetch Video Metadata (yt-dlp)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Video Metadata (yt-dlp)": {
+      "main": [
+        [
+          {
+            "node": "Parse Video List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Video List": {
+      "main": [
+        [
+          {
+            "node": "IF: Ada Video?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Ada Video?": {
+      "main": [
+        [
+          {
+            "node": "Dedup Check",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Run (Empty)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dedup Check": {
+      "main": [
+        [
+          {
+            "node": "Check Is New",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Is New": {
+      "main": [
+        [
+          {
+            "node": "IF: Video Baru?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Video Baru?": {
+      "main": [
+        [
+          {
+            "node": "Download & Upload ke S3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skip (Sudah Ada)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip (Sudah Ada)": {
+      "main": [
+        [
+          {
+            "node": "Merge Results",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Results": {
+      "main": [
+        [
+          {
+            "node": "Hitung Statistik",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hitung Statistik": {
+      "main": [
+        [
+          {
+            "node": "Update Scraping Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Scraping Run": {
+      "main": [
+        [
+          {
+            "node": "Update last_scraped_at",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update last_scraped_at": {
+      "main": [
+        [
+          {
+            "node": "Loop Accounts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download & Upload ke S3": {
+      "main": [
+        [
+          {
+            "node": "Prepare Create Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Create Video": {
+      "main": [
+        [
+          {
+            "node": "POST /api/videos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /api/videos": {
+      "main": [
+        [
+          {
+            "node": "Merge Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Run (Empty)": {
+      "main": [
+        [
+          {
+            "node": "Loop Accounts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Env Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "errorWorkflow": "error-handler-workflow-id"
+  },
+  "versionId": "c860a672-00a2-461e-a648-4207e8238ae0",
+  "meta": {
+    "instanceId": "b6daf5071c38dad86523d81c285439adf09369d64656ca51a018b0dedf41323f"
+  },
+  "id": "PB63ZBkTznZVZqlk",
+  "tags": [
+    {
+      "updatedAt": "2026-03-11T04:20:03.045Z",
+      "createdAt": "2026-03-11T04:20:03.045Z",
+      "id": "x52mIt6OYlqSajce",
+      "name": "scraper"
+    },
+    {
+      "updatedAt": "2026-03-11T04:20:03.038Z",
+      "createdAt": "2026-03-11T04:20:03.038Z",
+      "id": "ife9TjQ38kOduLOY",
+      "name": "videoreel"
+    }
+  ]
+}

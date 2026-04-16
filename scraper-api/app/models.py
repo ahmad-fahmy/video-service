@@ -1,10 +1,11 @@
-"""Pydantic request / response schemas."""
+from typing import Optional
 from pydantic import BaseModel, HttpUrl, field_validator
 
 
 class MetadataRequest(BaseModel):
     url: str
     max_videos: int = 10
+    video_offset: int = 0
 
     @field_validator("max_videos")
     @classmethod
@@ -21,10 +22,12 @@ class MetadataResponse(BaseModel):
 class DownloadRequest(BaseModel):
     source_id: str
     source_url: str
+    thumbnail_url: Optional[str] = None
 
 
 class DownloadResponse(BaseModel):
     original_key: str
+    thumbnail_url: Optional[str] = None
     success: bool
 
 

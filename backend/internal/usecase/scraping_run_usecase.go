@@ -14,17 +14,43 @@ func NewScrapingRunUsecase() *ScrapingRunUsecase {
 	return &ScrapingRunUsecase{}
 }
 
-// List returns scraping runs sorted by created_at desc.
-func (u *ScrapingRunUsecase) List() ([]domain.ScrapingRun, error) {
+// List returns scraping runs with pagination and optional filters.
+func (u *ScrapingRunUsecase) List(page, limit int, status []string, socialAccountID int, orderParam string) ([]domain.ScrapingRun, int64, error) {
 	var runs []domain.ScrapingRun
-	err := config.DB.Order("created_at desc").Limit(100).Find(&runs).Error
+	var total int64
+
+	db := config.DB.Model(&domain.ScrapingRun{})
+
+	if len(status) > 0 {
+		db = db.Where("video_scraping_runs.status IN ?", status)
+	}
+	if socialAccountID > 0 {
+		db = db.Where("video_scraping_runs.social_account_id = ?", socialAccountID)
+	}
+
+	db.Count(&total)
+
+	orderClause := "video_scraping_runs.created_at desc"
+	if orderParam == "id_asc" {
+		orderClause = "video_scraping_runs.id asc"
+	} else if orderParam == "id_desc" {
+		orderClause = "video_scraping_runs.id desc"
+	}
+
+	offset := (page - 1) * limit
+	err := db.Select("video_scraping_runs.*, video_social_accounts.account_handle as account_name").
+		Joins("LEFT JOIN video_social_accounts ON video_social_accounts.id = video_scraping_runs.social_account_id").
+		Order(orderClause).
+		Offset(offset).Limit(limit).
+		Scan(&runs).Error
+
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if runs == nil {
 		runs = []domain.ScrapingRun{}
 	}
-	return runs, nil
+	return runs, total, nil
 }
 
 // Create inserts a new video_scraping_runs row with status 'running'.
@@ -48,6 +74,7 @@ type UpdateScrapingRunRequest struct {
 	VideosSkipped *int    `json:"videos_skipped"`
 	VideosFailed  *int    `json:"videos_failed"`
 	ErrorLog      *string `json:"error_log"`
+	ExecutionURL  *string `json:"execution_url"`
 }
 
 // Update applies a partial update to the video_scraping_runs row with the given id.
@@ -73,6 +100,9 @@ func (u *ScrapingRunUsecase) Update(id string, req UpdateScrapingRunRequest) (bo
 	}
 	if req.ErrorLog != nil {
 		updates["error_log"] = *req.ErrorLog
+	}
+	if req.ExecutionURL != nil {
+		updates["execution_url"] = *req.ExecutionURL
 	}
 
 	// Only updated_at was set — nothing meaningful to write.

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import axios from 'axios';
 import {
     Plus,
@@ -14,7 +14,9 @@ import {
     Clock,
     X,
     Info,
-    Globe
+    Globe,
+    ChevronLeft,
+    ChevronRight
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -28,12 +30,21 @@ interface SocialAccount {
     last_scraped_at: string | null;
 }
 
+interface PaginationMeta {
+    total: number;
+    page: number;
+    perPage: number;
+    maxPage: number;
+}
+
 const SocialAccounts = () => {
     const [accounts, setAccounts] = useState<SocialAccount[]>([]);
     const [loading, setLoading] = useState(true);
     const [modalOpen, setModalOpen] = useState(false);
     const [editingAccount, setEditingAccount] = useState<SocialAccount | null>(null);
     const [scrapingId, setScrapingId] = useState<number | null>(null);
+    const [page, setPage] = useState(1);
+    const [meta, setMeta] = useState<PaginationMeta>({ total: 0, page: 1, perPage: 10, maxPage: 1 });
 
     const [form, setForm] = useState({
         platform: 'instagram',
@@ -43,21 +54,24 @@ const SocialAccounts = () => {
         scrape_interval_hours: 24,
     });
 
-    const fetchAccounts = async () => {
+    const fetchAccounts = useCallback(async () => {
         setLoading(true);
         try {
-            const response = await axios.get('/api/social-accounts');
-            setAccounts(response.data.accounts || []);
+            const response = await axios.get('/api/social-accounts', {
+                params: { page, perPage: 9 }
+            });
+            setAccounts(response.data.data || []);
+            setMeta(response.data.meta.pagination || { total: 0, page: 1, perPage: 9, maxPage: 1 });
         } catch (error) {
             console.error('Failed to fetch accounts:', error);
         } finally {
             setLoading(false);
         }
-    };
+    }, [page]);
 
     useEffect(() => {
         fetchAccounts();
-    }, []);
+    }, [fetchAccounts]);
 
     const handleSave = async () => {
         try {
@@ -240,6 +254,48 @@ const SocialAccounts = () => {
                     </div>
                 )}
             </div>
+
+            {/* Pagination */}
+            {meta.maxPage > 1 && (
+                <div className="flex items-center justify-between mt-6 px-4">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                        Total {meta.total} records
+                    </span>
+                    <div className="flex items-center gap-2">
+                        <button
+                            disabled={page <= 1 || loading}
+                            onClick={() => setPage(p => Math.max(1, p - 1))}
+                            className="p-2 rounded-xl border border-slate-200 hover:bg-white text-slate-400 hover:text-slate-900 transition-colors disabled:opacity-30"
+                        >
+                            <ChevronLeft size={16} />
+                        </button>
+                        <div className="flex items-center gap-1.5 mx-2">
+                            {[...Array(meta.maxPage)].map((_, i) => {
+                                const p = i + 1;
+                                return (
+                                    <button
+                                        key={p}
+                                        onClick={() => setPage(p)}
+                                        className={`w-8 h-8 rounded-xl text-[10px] font-bold transition-all ${page === p
+                                            ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
+                                            : 'text-slate-400 hover:bg-white hover:text-slate-900'
+                                            }`}
+                                    >
+                                        {p}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        <button
+                            disabled={page >= meta.maxPage || loading}
+                            onClick={() => setPage(p => Math.min(meta.maxPage, p + 1))}
+                            className="p-2 rounded-xl border border-slate-200 hover:bg-white text-slate-400 hover:text-slate-900 transition-colors disabled:opacity-30"
+                        >
+                            <ChevronRight size={16} />
+                        </button>
+                    </div>
+                </div>
+            )}
 
             {/* Integration Details card */}
             <div className="bg-white/50 backdrop-blur-sm rounded-[2rem] p-10 border border-slate-200 relative overflow-hidden">

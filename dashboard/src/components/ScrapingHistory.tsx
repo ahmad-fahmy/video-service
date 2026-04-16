@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import axios from 'axios';
 import {
     History,
@@ -11,7 +11,9 @@ import {
     Instagram,
     Youtube,
     Globe,
-    Terminal
+    Terminal,
+    ChevronLeft,
+    ChevronRight
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import StatCard from './StatCard';
@@ -29,26 +31,38 @@ interface ScrapingRun {
     created_at: string;
 }
 
+interface PaginationMeta {
+    total: number;
+    page: number;
+    perPage: number;
+    maxPage: number;
+}
+
 const ScrapingHistory = () => {
     const [runs, setRuns] = useState<ScrapingRun[]>([]);
     const [loading, setLoading] = useState(true);
     const [expandedId, setExpandedId] = useState<number | null>(null);
+    const [page, setPage] = useState(1);
+    const [meta, setMeta] = useState<PaginationMeta>({ total: 0, page: 1, perPage: 10, maxPage: 1 });
 
-    const fetchRuns = async () => {
+    const fetchRuns = useCallback(async () => {
         setLoading(true);
         try {
-            const response = await axios.get('/api/scraping-runs');
-            setRuns(response.data.runs || []);
+            const response = await axios.get('/api/scraping-runs', {
+                params: { page, perPage: 10 }
+            });
+            setRuns(response.data.data || []);
+            setMeta(response.data.meta.pagination || { total: 0, page: 1, perPage: 10, maxPage: 1 });
         } catch (error) {
             console.error('Failed to fetch runs:', error);
         } finally {
             setLoading(false);
         }
-    };
+    }, [page]);
 
     useEffect(() => {
         fetchRuns();
-    }, []);
+    }, [fetchRuns]);
 
     const totals = {
         found: runs.reduce((s, r) => s + (r.videos_found || 0), 0),
@@ -213,6 +227,52 @@ const ScrapingHistory = () => {
                             )}
                         </tbody>
                     </table>
+                </div>
+
+                <div className="p-6 px-10 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                        Total {meta.total} records
+                    </span>
+
+                    <div className="flex items-center gap-2">
+                        <button
+                            disabled={page <= 1 || loading}
+                            onClick={() => setPage(p => Math.max(1, p - 1))}
+                            className="p-2 rounded-xl border border-slate-200 hover:bg-white text-slate-400 hover:text-slate-900 transition-colors disabled:opacity-30"
+                        >
+                            <ChevronLeft size={16} />
+                        </button>
+
+                        <div className="flex items-center gap-1.5 mx-2">
+                            {[...Array(meta.maxPage)].map((_, i) => {
+                                const p = i + 1;
+                                if (meta.maxPage > 3 && Math.abs(p - page) > 1 && p !== 1 && p !== meta.maxPage) {
+                                    if (p === 2 || p === meta.maxPage - 1) return <span key={p} className="text-slate-300 px-1">..</span>;
+                                    return null;
+                                }
+                                return (
+                                    <button
+                                        key={p}
+                                        onClick={() => setPage(p)}
+                                        className={`w-8 h-8 rounded-xl text-[10px] font-bold transition-all ${page === p
+                                            ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
+                                            : 'text-slate-400 hover:bg-white hover:text-slate-900'
+                                            }`}
+                                    >
+                                        {p}
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        <button
+                            disabled={page >= meta.maxPage || loading}
+                            onClick={() => setPage(p => Math.min(meta.maxPage, p + 1))}
+                            className="p-2 rounded-xl border border-slate-200 hover:bg-white text-slate-400 hover:text-slate-900 transition-colors disabled:opacity-30"
+                        >
+                            <ChevronRight size={16} />
+                        </button>
+                    </div>
                 </div>
             </div>
         </motion.div>

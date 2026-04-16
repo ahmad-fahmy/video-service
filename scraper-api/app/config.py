@@ -25,8 +25,16 @@ class Settings(BaseSettings):
     cookies_dir: str = "/cookies"
     download_dir: str = "/tmp/downloads"
 
+    # Notifications (REST API)
+    notification_api_url: str = "https://devapi.ekahospital.com/vega/support-service/v1/notification/send"
+    notification_api_key: str = "b90O9tpaAwTuOlBUJjYmvIXH4zbwORIe"
+    notification_email_receivers: str = ""
+    base_url_cms: str = "https://wcontentscr.ekahospital.com/"
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
     """Return cached Settings instance (reads env once)."""
     return Settings()
+
+settings = get_settings()

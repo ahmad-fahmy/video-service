@@ -6,11 +6,13 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 
 	"video-service/internal/config"
 	"video-service/internal/domain"
 	"video-service/internal/usecase"
 	"video-service/internal/worker"
+	"video-service/pkg/helper"
 
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
@@ -40,6 +42,10 @@ func StartHTTPServer() {
 	e.POST("/api/scraping-runs", scrapingRunHandler.Create)
 	e.PATCH("/api/scraping-runs/:id", scrapingRunHandler.Update)
 
+	// ── Summary ───────────────────────────────────────────────────
+	summaryHandler := NewSummaryHandler(usecase.NewSummaryUsecase())
+	e.GET("/api/summary", summaryHandler.GetSummary)
+
 	port := os.Getenv("API_PORT")
 	if port == "" {
 		port = "9000"
@@ -60,6 +66,11 @@ func handleListJobs(c echo.Context) error {
 		limit = 10
 	}
 	search := c.QueryParam("search")
+	statusParam := c.QueryParam("status")
+	var status []string
+	if statusParam != "" {
+		status = strings.Split(statusParam, ",")
+	}
 
 	var jobs []domain.TranscodingJob
 	var total int64
@@ -68,21 +79,17 @@ func handleListJobs(c echo.Context) error {
 	if search != "" {
 		db = db.Where("video_code ILIKE ?", "%"+search+"%")
 	}
+	if len(status) > 0 {
+		db = db.Where("status IN ?", status)
+	}
 
 	db.Count(&total)
 
 	offset := (page - 1) * limit
 	db.Order("created_at desc").Offset(offset).Limit(limit).Find(&jobs)
 
-	return c.JSON(http.StatusOK, echo.Map{
-		"data": jobs,
-		"meta": echo.Map{
-			"total":     total,
-			"page":      page,
-			"limit":     limit,
-			"last_page": int(math.Ceil(float64(total) / float64(limit))),
-		},
-	})
+	maxPage := int(math.Ceil(float64(total) / float64(limit)))
+	return helper.JSONPaginationResponse(c, http.StatusOK, "success", jobs, page, limit, maxPage, total)
 }
 
 func handleRetryJob(c echo.Context) error {

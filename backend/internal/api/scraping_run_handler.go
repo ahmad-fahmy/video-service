@@ -1,9 +1,13 @@
 package api
 
 import (
+	"math"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"video-service/internal/usecase"
+	"video-service/pkg/helper"
 
 	"github.com/labstack/echo/v4"
 )
@@ -20,11 +24,30 @@ func NewScrapingRunHandler(uc *usecase.ScrapingRunUsecase) *ScrapingRunHandler {
 // List godoc
 // GET /api/scraping-runs
 func (h *ScrapingRunHandler) List(c echo.Context) error {
-	runs, err := h.uc.List()
-	if err != nil {
-		return c.JSON(http.StatusInternalServerError, echo.Map{"error": "query failed"})
+	page, _ := strconv.Atoi(c.QueryParam("page"))
+	if page <= 0 {
+		page = 1
 	}
-	return c.JSON(http.StatusOK, echo.Map{"runs": runs})
+	limit, _ := strconv.Atoi(c.QueryParam("perPage"))
+	if limit <= 0 {
+		limit = 10
+	}
+
+	statusParam := c.QueryParam("status")
+	var status []string
+	if statusParam != "" {
+		status = strings.Split(statusParam, ",")
+	}
+	socialAccountID, _ := strconv.Atoi(c.QueryParam("socialAccountId"))
+	orderParam := c.QueryParam("order")
+
+	runs, total, err := h.uc.List(page, limit, status, socialAccountID, orderParam)
+	if err != nil {
+		return helper.JSONResponse(c, http.StatusInternalServerError, "query failed", nil)
+	}
+
+	maxPage := int(math.Ceil(float64(total) / float64(limit)))
+	return helper.JSONPaginationResponse(c, http.StatusOK, "success", runs, page, limit, maxPage, total)
 }
 
 // Create godoc
@@ -43,9 +66,10 @@ func (h *ScrapingRunHandler) Create(c echo.Context) error {
 
 	run, err := h.uc.Create(req.SocialAccountID)
 	if err != nil {
-		return c.JSON(http.StatusInternalServerError, echo.Map{"error": "create failed"})
+		return helper.JSONResponse(c, http.StatusInternalServerError, "create failed", nil)
 	}
-	return c.JSON(http.StatusCreated, echo.Map{"id": run.ID})
+
+	return helper.JSONResponse(c, http.StatusCreated, "success", run)
 }
 
 // Update godoc
@@ -62,12 +86,12 @@ func (h *ScrapingRunHandler) Update(c echo.Context) error {
 	found, err := h.uc.Update(id, req)
 	if err != nil {
 		if usecase.IsNoFields(err) {
-			return c.JSON(http.StatusBadRequest, echo.Map{"error": "no fields to update"})
+			return helper.JSONResponse(c, http.StatusBadRequest, "no fields to update", nil)
 		}
-		return c.JSON(http.StatusInternalServerError, echo.Map{"error": "update failed"})
+		return helper.JSONResponse(c, http.StatusInternalServerError, "update failed", nil)
 	}
 	if !found {
-		return c.JSON(http.StatusNotFound, echo.Map{"error": "scraping run not found"})
+		return helper.JSONResponse(c, http.StatusNotFound, "scraping run not found", nil)
 	}
-	return c.JSON(http.StatusOK, echo.Map{"message": "updated"})
+	return helper.JSONResponse(c, http.StatusOK, "updated", nil)
 }

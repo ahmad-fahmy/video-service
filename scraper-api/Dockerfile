@@ -20,8 +20,9 @@ RUN uv sync --no-dev
 # Copy application source
 COPY app app/
 COPY main.py .
+COPY .env .
 
-# Prepare working directories
+# Prepare working directoriesd
 RUN mkdir -p /tmp/downloads /cookies && chmod 777 /tmp/downloads /cookies
 
 EXPOSE 7000

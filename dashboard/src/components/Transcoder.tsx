@@ -32,8 +32,8 @@ interface TranscodingJob {
 interface PaginationMeta {
     total: number;
     page: number;
-    limit: number;
-    last_page: number;
+    perPage: number;
+    maxPage: number;
 }
 
 const Transcoder = () => {
@@ -43,7 +43,7 @@ const Transcoder = () => {
     const [search, setSearch] = useState('');
     const [searchInput, setSearchInput] = useState('');
     const [page, setPage] = useState(1);
-    const [meta, setMeta] = useState<PaginationMeta>({ total: 0, page: 1, limit: 10, last_page: 1 });
+    const [meta, setMeta] = useState<PaginationMeta>({ total: 0, page: 1, perPage: 10, maxPage: 1 });
 
     const fetchJobs = useCallback(async (isPolling = false) => {
         if (!isPolling) setLoading(true);
@@ -52,7 +52,7 @@ const Transcoder = () => {
                 params: { page, search, limit: 10 }
             });
             setJobs(response.data.data || []);
-            setMeta(response.data.meta || { total: 0, page: 1, limit: 10, last_page: 1 });
+            setMeta(response.data.meta.pagination || { total: 0, page: 1, perPage: 10, maxPage: 1 });
         } catch (error) {
             console.error('Failed to fetch jobs:', error);
         } finally {
@@ -258,10 +258,10 @@ const Transcoder = () => {
                         </button>
 
                         <div className="flex items-center gap-1.5 mx-2">
-                            {[...Array(meta.last_page)].map((_, i) => {
+                            {[...Array(meta.maxPage)].map((_, i) => {
                                 const p = i + 1;
-                                if (meta.last_page > 3 && Math.abs(p - page) > 1 && p !== 1 && p !== meta.last_page) {
-                                    if (p === 2 || p === meta.last_page - 1) return <span key={p} className="text-slate-300 px-1">..</span>;
+                                if (meta.maxPage > 3 && Math.abs(p - page) > 1 && p !== 1 && p !== meta.maxPage) {
+                                    if (p === 2 || p === meta.maxPage - 1) return <span key={p} className="text-slate-300 px-1">..</span>;
                                     return null;
                                 }
                                 return (
@@ -280,8 +280,8 @@ const Transcoder = () => {
                         </div>
 
                         <button
-                            disabled={page >= meta.last_page || loading}
-                            onClick={() => setPage(p => Math.min(meta.last_page, p + 1))}
+                            disabled={page >= meta.maxPage || loading}
+                            onClick={() => setPage(p => Math.min(meta.maxPage, p + 1))}
                             className="p-2 rounded-xl border border-slate-200 hover:bg-white text-slate-400 hover:text-slate-900 transition-colors disabled:opacity-30"
                         >
                             <ChevronRight size={16} />

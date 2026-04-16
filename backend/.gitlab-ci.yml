@@ -1,0 +1,3 @@
+include:
+  - project: 'eka-hospital/DevOps/cicd-pipeline'
+    file: 'video-service/backend/.gitlab-ci.yml'
