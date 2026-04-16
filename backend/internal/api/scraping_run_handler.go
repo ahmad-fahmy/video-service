@@ -39,8 +39,9 @@ func (h *ScrapingRunHandler) List(c echo.Context) error {
 		status = strings.Split(statusParam, ",")
 	}
 	socialAccountID, _ := strconv.Atoi(c.QueryParam("socialAccountId"))
+	orderParam := c.QueryParam("order")
 
-	runs, total, err := h.uc.List(page, limit, status, socialAccountID)
+	runs, total, err := h.uc.List(page, limit, status, socialAccountID, orderParam)
 	if err != nil {
 		return helper.JSONResponse(c, http.StatusInternalServerError, "query failed", nil)
 	}

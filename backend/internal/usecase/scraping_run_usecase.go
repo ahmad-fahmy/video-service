@@ -15,7 +15,7 @@ func NewScrapingRunUsecase() *ScrapingRunUsecase {
 }
 
 // List returns scraping runs with pagination and optional filters.
-func (u *ScrapingRunUsecase) List(page, limit int, status []string, socialAccountID int) ([]domain.ScrapingRun, int64, error) {
+func (u *ScrapingRunUsecase) List(page, limit int, status []string, socialAccountID int, orderParam string) ([]domain.ScrapingRun, int64, error) {
 	var runs []domain.ScrapingRun
 	var total int64
 
@@ -30,10 +30,17 @@ func (u *ScrapingRunUsecase) List(page, limit int, status []string, socialAccoun
 
 	db.Count(&total)
 
+	orderClause := "video_scraping_runs.created_at desc"
+	if orderParam == "id_asc" {
+		orderClause = "video_scraping_runs.id asc"
+	} else if orderParam == "id_desc" {
+		orderClause = "video_scraping_runs.id desc"
+	}
+
 	offset := (page - 1) * limit
 	err := db.Select("video_scraping_runs.*, video_social_accounts.account_handle as account_name").
 		Joins("LEFT JOIN video_social_accounts ON video_social_accounts.id = video_scraping_runs.social_account_id").
-		Order("video_scraping_runs.created_at desc").
+		Order(orderClause).
 		Offset(offset).Limit(limit).
 		Scan(&runs).Error
 
