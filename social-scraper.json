@@ -1,5 +1,5 @@
 {
-  "name": "VideoReel — Social Media Scraper",
+  "name": "VideoReel \u2014 Social Media Scraper",
   "nodes": [
     {
       "parameters": {
@@ -12,38 +12,6 @@
       "position": [
         -2520,
         320
-      ]
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": false,
-            "leftValue": "",
-            "typeValidation": "loose"
-          },
-          "conditions": [
-            {
-              "id": "has-runid",
-              "leftValue": "={{ $json.runId }}",
-              "rightValue": "",
-              "operator": {
-                "type": "string",
-                "operation": "notEmpty"
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      },
-      "id": "check-runid-node-id",
-      "name": "IF: Ada runId?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2,
-      "position": [
-        -1210,
-        520
       ]
     },
     {
@@ -497,71 +465,6 @@
     },
     {
       "parameters": {
-        "jsCode": "// Dipanggil setiap kali ada node yang error\n// Ambil runId dari Merge Run Context jika tersedia\nlet runId = '';\ntry { runId = $('Merge Run Context').first().json.runId || ''; } catch(e) {}\ntry { if (!runId) runId = $('Create Scraping Run').first().json.id || ''; } catch(e) {}\n\nconst input = $input.first().json;\nconst errMsg = input.error?.message || 'workflow error';\nconst nodeName = input.node?.name || 'unknown';\n\nconsole.log(`[Scraper] error handler: runId=${runId}, node=${nodeName}, err=${errMsg}`);\n\nif (!runId) return [{ json: { skipped: true, reason: 'no runId' } }];\n\nreturn [{ json: { runId, errorMsg: `[${nodeName}] ${errMsg}` } }];"
-      },
-      "id": "3d7e07f7-f832-42f6-b117-eb9b8a971922",
-      "name": "Error Handler",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        -1312,
-        528
-      ]
-    },
-    {
-      "parameters": {},
-      "id": "e674a261-0b5c-4c74-98ae-76dc03456789",
-      "name": "Error Trigger",
-      "type": "n8n-nodes-base.errorTrigger",
-      "typeVersion": 1,
-      "position": [
-        -1536,
-        528
-      ]
-    },
-    {
-      "parameters": {
-        "method": "PATCH",
-        "url": "={{ $(\"Env Config\").first().json.baseUrl }}/video-service/backend/api/scraping-runs/{{ $json.runId }}",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "x-api-key",
-              "value": "={{ $(\"Env Config\").first().json.apiKey }}"
-            }
-          ]
-        },
-        "sendBody": true,
-        "bodyParameters": {
-          "parameters": [
-            {
-              "name": "status",
-              "value": "failed"
-            },
-            {
-              "name": "error_log",
-              "value": "={{ $json.errorMsg }}"
-            },
-            {
-              "name": "execution_url",
-              "value": "={{ \"https://flowscr.ekahospital.com/workflow/PB63ZBkTznZVZqlk/executions/\" + $execution.id }}"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "id": "145285ed-8ded-4a3c-867c-3f4383566a3f",
-      "name": "Update Run (Error)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        -1104,
-        528
-      ]
-    },
-    {
-      "parameters": {
         "method": "POST",
         "url": "={{ $(\"Env Config\").first().json.baseUrl }}/video-service/scraper/download",
         "sendHeaders": true,
@@ -611,7 +514,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Process SEMUA download results (bukan hanya first())\n// allItems[i] = download result video ke-i\n// videoCtxItems[i] = metadata video ke-i dari 'IF: Video Baru?'\nconst allItems = $input.all();\nconst videoCtxItems = $('IF: Video Baru?').all();\n\nconsole.log(`[Prepare] total downloads: ${allItems.length}, video contexts: ${videoCtxItems.length}`);\n\nreturn allItems.map((item, idx) => {\n  const downloadResult = item.json;\n  const videoCtx = (videoCtxItems[idx] || {}).json || {};\n\n  if (!downloadResult.success || !downloadResult.original_key) {\n    const reason = downloadResult.error || 'unknown';\n    console.log(`[Prepare] skip idx=${idx} — download failed: ${reason}`);\n    return { json: { _skip: true, skipReason: reason } };\n  }\n\n  return {\n    json: {\n      title: videoCtx.title || '',\n      description: videoCtx.caption || '',\n      thumbnailImages: downloadResult.thumbnail_url || videoCtx.thumbnailUrl || '',\n      videoUrl: downloadResult.original_key,\n      originalKey: downloadResult.original_key,\n      sourcePlatform: videoCtx.platform || '',\n      sourceId: videoCtx.sourceId || '',\n      sourceUrl: videoCtx.sourceUrl || '',\n      publishedAt: videoCtx.publishedAt || '',\n    }\n  };\n});"
+        "jsCode": "// Process SEMUA download results (bukan hanya first())\n// allItems[i] = download result video ke-i\n// videoCtxItems[i] = metadata video ke-i dari 'IF: Video Baru?'\nconst allItems = $input.all();\nconst videoCtxItems = $('IF: Video Baru?').all();\n\nconsole.log(`[Prepare] total downloads: ${allItems.length}, video contexts: ${videoCtxItems.length}`);\n\nreturn allItems.map((item, idx) => {\n  const downloadResult = item.json;\n  const videoCtx = (videoCtxItems[idx] || {}).json || {};\n\n  if (!downloadResult.success || !downloadResult.original_key) {\n    const reason = downloadResult.error || 'unknown';\n    console.log(`[Prepare] skip idx=${idx} \u2014 download failed: ${reason}`);\n    return { json: { _skip: true, skipReason: reason } };\n  }\n\n  return {\n    json: {\n      title: videoCtx.title || '',\n      description: videoCtx.caption || '',\n      thumbnailImages: downloadResult.thumbnail_url || videoCtx.thumbnailUrl || '',\n      videoUrl: downloadResult.original_key,\n      originalKey: downloadResult.original_key,\n      sourcePlatform: videoCtx.platform || '',\n      sourceId: videoCtx.sourceId || '',\n      sourceUrl: videoCtx.sourceUrl || '',\n      publishedAt: videoCtx.publishedAt || '',\n    }\n  };\n});"
       },
       "id": "9d6a01b6-937b-4cf4-976a-277da294bb9a",
       "name": "Prepare Create Video",
@@ -967,39 +870,6 @@
         ]
       ]
     },
-    "Error Trigger": {
-      "main": [
-        [
-          {
-            "node": "Error Handler",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Error Handler": {
-      "main": [
-        [
-          {
-            "node": "IF: Ada runId?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "IF: Ada runId?": {
-      "main": [
-        [
-          {
-            "node": "Update Run (Error)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Update Run (Empty)": {
       "main": [
         [
@@ -1027,7 +897,8 @@
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate",
-    "availableInMCP": false
+    "availableInMCP": false,
+    "errorWorkflow": "error-handler-workflow-id"
   },
   "versionId": "c860a672-00a2-461e-a648-4207e8238ae0",
   "meta": {
