@@ -60,7 +60,7 @@ func StartKafkaWorker() {
 		cancel()
 	}()
 
-	var transcodeSemaphore = make(chan struct{}, 2)
+	var transcodeSemaphore = make(chan struct{}, 1)
 	fmt.Printf("Worker Listening on topic: %s\n", transcodingTopic)
 	for {
 		m, err := reader.ReadMessage(ctx)
