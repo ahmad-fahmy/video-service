@@ -591,6 +591,21 @@
         560
       ],
       "webhookId": "social-scraper-trigger"
+    },
+    {
+      "parameters": {
+        "resume": "timeout",
+        "waitAmount": 5,
+        "waitUnit": "seconds"
+      },
+      "id": "6f7d8e9a-b0c1-4d2e-bf3a-5b6c7d8e9f0a",
+      "name": "Wait (Loop Delay)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -1648,
+        208
+      ]
     }
   ],
   "pinData": {},
@@ -681,6 +696,17 @@
       ]
     },
     "Create Scraping Run": {
+      "main": [
+        [
+          {
+            "node": "Wait (Loop Delay)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait (Loop Delay)": {
       "main": [
         [
           {
