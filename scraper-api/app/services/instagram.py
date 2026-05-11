@@ -6,7 +6,6 @@ import time
 from urllib.parse import urlparse, unquote
 
 from curl_cffi import requests
-
 from app.config import Settings
 
 
