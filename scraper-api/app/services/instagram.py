@@ -221,6 +221,7 @@ def fetch_reels_metadata(url: str, max_videos: int, video_offset: int, settings:
                 "timestamp": media.get("taken_at", 0),
                 "tags": hashtags,
                 "view_count": media.get("play_count", 0),
+                "account_handler": username,
             }))
 
         print(f"[instagram] found {len(lines)} reels", flush=True)
