@@ -41,7 +41,6 @@ cp scraper-api/.env.example scraper-api/.env
 docker compose up --build
 
 # 4. Access
-#   Dashboard:    http://localhost:3000
 #   Backend API:  http://localhost:9011
 #   Scraper API:  http://localhost:7000
 ```
