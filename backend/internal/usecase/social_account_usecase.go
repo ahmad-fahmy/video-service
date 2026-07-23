@@ -137,7 +137,7 @@ type UpdateSocialAccountRequest struct {
 // Update applies a partial update to the video_social_accounts row with the given id.
 // Returns (false, nil) when the id was not found.
 func (u *SocialAccountUsecase) Update(id string, req UpdateSocialAccountRequest) (bool, error) {
-	if req.LastScrapedAt.Set && req.LastScrapedAt.Valid && req.LastScrapedAt.Time.After(time.Now()) {
+	if req.LastScrapedAt.Set && req.LastScrapedAt.Valid && req.LastScrapedAt.Time.After(time.Now().Add(10*time.Second)) {
 		return false, ErrFutureTimestamp
 	}
 

@@ -31,7 +31,7 @@ A detailed look into the applications and data stores within the `video-service`
 graph LR
     subgraph VideoServiceBoundary ["Video Service Ecosystem"]
         Dashboard["Video Dashboard (Vite/React)"]
-        BackendAPI["Backend API (Go/Fiber)"]
+        BackendAPI["Backend API (Go/Echo)"]
         Worker["Transcoding Worker (Go)"]
         Postgres[("Job DB (Postgres)")]
     end
