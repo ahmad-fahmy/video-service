@@ -99,6 +99,44 @@ _IG_HEADERS_BASE = {
 }
 
 
+def resolve_user_id(username: str, headers: dict, cookies: dict) -> tuple[str, str]:
+    """
+    Resolve a username to its numeric Instagram user id. Returns (user_id, error).
+
+    web_profile_info intermittently 400s with a "laser.provider ... has been deleted"
+    schema error, so fall back to the topsearch endpoint when it fails.
+    """
+    # Primary: web_profile_info
+    try:
+        resp = requests.get(
+            f"https://www.instagram.com/api/v1/users/web_profile_info/?username={username}",
+            headers=headers, cookies=cookies, timeout=30, impersonate="chrome110",
+        )
+        if resp.status_code == 200:
+            uid = resp.json().get("data", {}).get("user", {}).get("id", "")
+            if uid:
+                return uid, ""
+        print(f"[instagram] web_profile_info failed ({resp.status_code}: {resp.text[:120]}), trying topsearch", flush=True)
+    except Exception as exc:
+        print(f"[instagram] web_profile_info error: {exc}, trying topsearch", flush=True)
+
+    # Fallback: topsearch (returns matching users with their numeric pk)
+    try:
+        resp = requests.get(
+            "https://www.instagram.com/web/search/topsearch/?context=blended&query=" + username,
+            headers=headers, cookies=cookies, timeout=30, impersonate="chrome110",
+        )
+        if resp.status_code != 200:
+            return "", f"HTTP {resp.status_code} on topsearch: {resp.text[:200]}"
+        for entry in resp.json().get("users", []):
+            u = entry.get("user", {})
+            if u.get("username", "").lower() == username.lower():
+                return str(u.get("pk", "")), ""
+        return "", f"User @{username} not found via topsearch"
+    except Exception as exc:
+        return "", f"topsearch error: {exc}"
+
+
 def fetch_reels_metadata(url: str, max_videos: int, video_offset: int, settings: Settings) -> dict:
     """
     Fetch Instagram reels for a user profile via Instagram's internal web API
@@ -126,22 +164,10 @@ def fetch_reels_metadata(url: str, max_videos: int, video_offset: int, settings:
     headers = {**_IG_HEADERS_BASE, "X-CSRFToken": cookies.get("csrftoken", "")}
 
     try:
-        # 1. Resolve user ID
-        resp = requests.get(
-            f"https://www.instagram.com/api/v1/users/web_profile_info/?username={username}",
-            headers=headers,
-            cookies=cookies,
-            timeout=30,
-            impersonate="chrome110",
-        )
-        if resp.status_code != 200:
-            msg = f"HTTP {resp.status_code} on web_profile_info: {resp.text[:200]}"
-            print(f"[instagram] {msg}", flush=True)
-            return {"stdout": "", "stderr": msg, "returncode": 1}
-
-        user_id = resp.json().get("data", {}).get("user", {}).get("id", "")
+        # 1. Resolve user ID (web_profile_info is flaky — falls back to topsearch)
+        user_id, err = resolve_user_id(username, headers, cookies)
         if not user_id:
-            return {"stdout": "", "stderr": f"User @{username} not found", "returncode": 1}
+            return {"stdout": "", "stderr": err, "returncode": 1}
 
         print(f"[instagram] user_id={user_id}", flush=True)
 
