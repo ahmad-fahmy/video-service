@@ -1,6 +1,7 @@
 """Instagram service — cookie management and reel metadata fetching."""
 import json
 import os
+import re
 import subprocess
 import time
 from urllib.parse import urlparse, unquote
@@ -99,14 +100,28 @@ _IG_HEADERS_BASE = {
 }
 
 
+_USER_ID_CACHE: dict[str, str] = {}
+
+
 def resolve_user_id(username: str, headers: dict, cookies: dict) -> tuple[str, str]:
     """
     Resolve a username to its numeric Instagram user id. Returns (user_id, error).
 
-    web_profile_info intermittently 400s with a "laser.provider ... has been deleted"
-    schema error, so fall back to the topsearch endpoint when it fails.
+    User ids never change, so cache per username to avoid hammering IG endpoints
+    (topsearch 429s fast). Resolution order, each a fallback for the previous:
+      1. web_profile_info  — canonical, but intermittently 400s ("laser.provider ... deleted")
+      2. profile HTML page — parse "profilePage_<id>"; robust, not search-rate-limited
+      3. topsearch         — search API, last resort (429s easily)
+
+    ponytail: in-process cache, cleared on restart. Persist/TTL it only if a
+    long-lived process re-resolves the same handles enough to matter.
     """
-    # Primary: web_profile_info
+    if username in _USER_ID_CACHE:
+        return _USER_ID_CACHE[username], ""
+
+    errors = []
+
+    # 1. web_profile_info
     try:
         resp = requests.get(
             f"https://www.instagram.com/api/v1/users/web_profile_info/?username={username}",
@@ -115,26 +130,47 @@ def resolve_user_id(username: str, headers: dict, cookies: dict) -> tuple[str, s
         if resp.status_code == 200:
             uid = resp.json().get("data", {}).get("user", {}).get("id", "")
             if uid:
+                _USER_ID_CACHE[username] = uid
                 return uid, ""
-        print(f"[instagram] web_profile_info failed ({resp.status_code}: {resp.text[:120]}), trying topsearch", flush=True)
+        errors.append(f"web_profile_info {resp.status_code}: {resp.text[:100]}")
     except Exception as exc:
-        print(f"[instagram] web_profile_info error: {exc}, trying topsearch", flush=True)
+        errors.append(f"web_profile_info error: {exc}")
 
-    # Fallback: topsearch (returns matching users with their numeric pk)
+    # 2. profile HTML page
+    try:
+        resp = requests.get(
+            f"https://www.instagram.com/{username}/",
+            headers=headers, cookies=cookies, timeout=30, impersonate="chrome110",
+        )
+        if resp.status_code == 200:
+            m = re.search(r'"profilePage_(\d+)"', resp.text)
+            if m:
+                _USER_ID_CACHE[username] = m.group(1)
+                return m.group(1), ""
+        errors.append(f"profile_html {resp.status_code} (no id parsed)")
+    except Exception as exc:
+        errors.append(f"profile_html error: {exc}")
+
+    # 3. topsearch
     try:
         resp = requests.get(
             "https://www.instagram.com/web/search/topsearch/?context=blended&query=" + username,
             headers=headers, cookies=cookies, timeout=30, impersonate="chrome110",
         )
-        if resp.status_code != 200:
-            return "", f"HTTP {resp.status_code} on topsearch: {resp.text[:200]}"
-        for entry in resp.json().get("users", []):
-            u = entry.get("user", {})
-            if u.get("username", "").lower() == username.lower():
-                return str(u.get("pk", "")), ""
-        return "", f"User @{username} not found via topsearch"
+        if resp.status_code == 200 and "application/json" in resp.headers.get("content-type", ""):
+            for entry in resp.json().get("users", []):
+                u = entry.get("user", {})
+                if u.get("username", "").lower() == username.lower():
+                    _USER_ID_CACHE[username] = str(u.get("pk", ""))
+                    return str(u.get("pk", "")), ""
+            errors.append(f"topsearch: @{username} not in results")
+        else:
+            errors.append(f"topsearch {resp.status_code} (blocked/non-JSON)")
     except Exception as exc:
-        return "", f"topsearch error: {exc}"
+        errors.append(f"topsearch error: {exc}")
+
+    print(f"[instagram] resolve_user_id failed for @{username}: {' | '.join(errors)}", flush=True)
+    return "", f"Could not resolve @{username}: {' | '.join(errors)}"
 
 
 def fetch_reels_metadata(url: str, max_videos: int, video_offset: int, settings: Settings) -> dict:
