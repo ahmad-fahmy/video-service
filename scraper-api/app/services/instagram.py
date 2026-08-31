@@ -1,8 +1,6 @@
 """Instagram service — cookie management and reel metadata fetching."""
 import json
 import os
-import re
-import subprocess
 import time
 from urllib.parse import urlparse, unquote
 
@@ -100,24 +98,49 @@ _IG_HEADERS_BASE = {
 }
 
 
-_USER_ID_CACHE: dict[str, str] = {}
+def _cache_path(settings: Settings) -> str:
+    return os.path.join(settings.cookies_dir, "user_ids.json")
 
 
-def resolve_user_id(username: str, headers: dict, cookies: dict) -> tuple[str, str]:
+def _load_user_ids(settings: Settings) -> dict[str, str]:
+    try:
+        with open(_cache_path(settings)) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_user_id(username: str, user_id: str, settings: Settings) -> None:
+    cache = _load_user_ids(settings)
+    cache[username] = user_id
+    try:
+        os.makedirs(settings.cookies_dir, exist_ok=True)
+        with open(_cache_path(settings), "w") as f:
+            json.dump(cache, f)
+    except OSError as exc:
+        print(f"[instagram] could not persist user id cache: {exc}", flush=True)
+
+
+def resolve_user_id(username: str, headers: dict, cookies: dict, settings: Settings) -> tuple[str, str]:
     """
     Resolve a username to its numeric Instagram user id. Returns (user_id, error).
 
-    User ids never change, so cache per username to avoid hammering IG endpoints
-    (topsearch 429s fast). Resolution order, each a fallback for the previous:
-      1. web_profile_info  — canonical, but intermittently 400s ("laser.provider ... deleted")
-      2. profile HTML page — parse "profilePage_<id>"; robust, not search-rate-limited
-      3. topsearch         — search API, last resort (429s easily)
+    Instagram user ids never change, so a resolved id is cached to
+    <cookies_dir>/user_ids.json forever — both remaining live endpoints are
+    unreliable, so the cache is what keeps scraping working day to day.
 
-    ponytail: in-process cache, cleared on restart. Persist/TTL it only if a
-    long-lived process re-resolves the same handles enough to matter.
+    Live resolution order, each a fallback for the previous:
+      1. web_profile_info  — canonical, but 400s permanently for some business
+         accounts ("Asset asset://laser.provider/... has been deleted")
+      2. topsearch         — search API, works but 429s easily
+
+    The old profile-HTML fallback was removed: Instagram's profile page is now a
+    client-rendered shell with no `profilePage_<id>` and no target-user data at
+    all, so it could never succeed — it only added ~30s of latency per failure.
     """
-    if username in _USER_ID_CACHE:
-        return _USER_ID_CACHE[username], ""
+    cache = _load_user_ids(settings)
+    if username in cache:
+        return cache[username], ""
 
     errors = []
 
@@ -130,28 +153,13 @@ def resolve_user_id(username: str, headers: dict, cookies: dict) -> tuple[str, s
         if resp.status_code == 200:
             uid = resp.json().get("data", {}).get("user", {}).get("id", "")
             if uid:
-                _USER_ID_CACHE[username] = uid
+                _save_user_id(username, uid, settings)
                 return uid, ""
         errors.append(f"web_profile_info {resp.status_code}: {resp.text[:100]}")
     except Exception as exc:
         errors.append(f"web_profile_info error: {exc}")
 
-    # 2. profile HTML page
-    try:
-        resp = requests.get(
-            f"https://www.instagram.com/{username}/",
-            headers=headers, cookies=cookies, timeout=30, impersonate="chrome110",
-        )
-        if resp.status_code == 200:
-            m = re.search(r'"profilePage_(\d+)"', resp.text)
-            if m:
-                _USER_ID_CACHE[username] = m.group(1)
-                return m.group(1), ""
-        errors.append(f"profile_html {resp.status_code} (no id parsed)")
-    except Exception as exc:
-        errors.append(f"profile_html error: {exc}")
-
-    # 3. topsearch
+    # 2. topsearch
     try:
         resp = requests.get(
             "https://www.instagram.com/web/search/topsearch/?context=blended&query=" + username,
@@ -161,8 +169,10 @@ def resolve_user_id(username: str, headers: dict, cookies: dict) -> tuple[str, s
             for entry in resp.json().get("users", []):
                 u = entry.get("user", {})
                 if u.get("username", "").lower() == username.lower():
-                    _USER_ID_CACHE[username] = str(u.get("pk", ""))
-                    return str(u.get("pk", "")), ""
+                    uid = str(u.get("pk", ""))
+                    if uid:
+                        _save_user_id(username, uid, settings)
+                        return uid, ""
             errors.append(f"topsearch: @{username} not in results")
         else:
             errors.append(f"topsearch {resp.status_code} (blocked/non-JSON)")
@@ -200,49 +210,49 @@ def fetch_reels_metadata(url: str, max_videos: int, video_offset: int, settings:
     headers = {**_IG_HEADERS_BASE, "X-CSRFToken": cookies.get("csrftoken", "")}
 
     try:
-        # 1. Resolve user ID (web_profile_info is flaky — falls back to topsearch)
-        user_id, err = resolve_user_id(username, headers, cookies)
+        # 1. Resolve user ID (cached; web_profile_info is flaky — falls back to topsearch)
+        user_id, err = resolve_user_id(username, headers, cookies, settings)
         if not user_id:
             return {"stdout": "", "stderr": err, "returncode": 1}
 
         print(f"[instagram] user_id={user_id}", flush=True)
 
-        # 2. Fetch reels via clips endpoint
+        # 2. Fetch reels via the profile feed endpoint.
+        #
+        # /api/v1/clips/user/ is dead: it answers 200 with Instagram's HTML app
+        # shell instead of JSON, so .json() blew up with "Expecting value: line 1
+        # column 1". feed/user returns the same media fields plus non-reel posts,
+        # which we filter out by product_type.
         items = []
         max_id = ""
         skipped = 0
 
         while len(items) < max_videos:
-            data = {
-                "target_user_id": user_id,
-                "page_size": 33,
-                "include_feed_video": "true",
-            }
+            url_feed = f"https://www.instagram.com/api/v1/feed/user/{user_id}/?count=33"
             if max_id:
-                data["max_id"] = max_id
+                url_feed += f"&max_id={max_id}"
 
-            reels_resp = requests.post(
-                "https://www.instagram.com/api/v1/clips/user/",
-                data=data,
-                headers={**headers, "Content-Type": "application/x-www-form-urlencoded"},
-                cookies=cookies,
-                timeout=30,
-                impersonate="chrome110",
+            reels_resp = requests.get(
+                url_feed, headers=headers, cookies=cookies, timeout=30, impersonate="chrome110",
             )
 
-            if reels_resp.status_code != 200:
-                msg = f"HTTP {reels_resp.status_code} on clips: {reels_resp.text[:200]}"
+            content_type = reels_resp.headers.get("content-type", "")
+            if reels_resp.status_code != 200 or "application/json" not in content_type:
+                msg = (
+                    f"HTTP {reels_resp.status_code} ({content_type or 'no content-type'}) "
+                    f"on feed/user: {reels_resp.text[:200]}"
+                )
                 print(f"[instagram] {msg}", flush=True)
                 if not items:
                     return {"stdout": "", "stderr": msg, "returncode": 1}
                 break
 
             resp_json = reels_resp.json()
-            new_items = resp_json.get("items", [])
-            
-            if not new_items:
+            new_items = [i for i in resp_json.get("items", []) if i.get("product_type") == "clips"]
+
+            if not resp_json.get("items"):
                 break
-            
+
             for item in new_items:
                 if skipped < video_offset:
                     skipped += 1
@@ -251,14 +261,13 @@ def fetch_reels_metadata(url: str, max_videos: int, video_offset: int, settings:
                 if len(items) >= max_videos:
                     break
 
-            paging = resp_json.get("paging_info", {})
-            if not paging.get("more_available"):
+            if not resp_json.get("more_available"):
                 break
-                
-            max_id = paging.get("max_id", "")
+
+            max_id = resp_json.get("next_max_id", "")
             if not max_id:
                 break
-                
+
             time.sleep(1.5) # Prevent aggressive rate limits between pages
 
         lines: list[str] = []
