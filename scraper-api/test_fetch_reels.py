@@ -39,6 +39,19 @@ def _settings(tmp):
     return st
 
 
+def test_duration_formats():
+    """Instagram writes both PT70.1S and the full PT0H0M39.1S — both must parse."""
+    def d(v):
+        return ig._duration_seconds({"video_dash_manifest": f'<MPD mediaPresentationDuration="{v}"></MPD>'})
+
+    assert d("PT70.12281S") == 70.12281
+    assert d("PT0H0M39.103S") == 39.103          # older reels, seen on @lifeatekahospital
+    assert d("PT1M24.5S") == 84.5
+    assert d("PT1H2M3S") == 3723.0
+    assert ig._duration_seconds({}) == 0.0       # no manifest at all
+    print("ok (duration formats)")
+
+
 def test():
     with tempfile.TemporaryDirectory() as tmp:
         st = _settings(tmp)
@@ -100,4 +113,5 @@ def test():
 
 
 if __name__ == "__main__":
+    test_duration_formats()
     test()
