@@ -1,6 +1,7 @@
 """Instagram service — cookie management and reel metadata fetching."""
 import json
 import os
+import re
 import time
 from urllib.parse import urlparse, unquote
 
@@ -98,89 +99,28 @@ _IG_HEADERS_BASE = {
 }
 
 
-def _cache_path(settings: Settings) -> str:
-    return os.path.join(settings.cookies_dir, "user_ids.json")
+_GRAPHQL_URL = "https://www.instagram.com/graphql/query"
+
+# PolarisProfilePostsQuery — the query instagram.com itself runs for a profile grid.
+# Keyed by username, so no numeric user id lookup is needed at all.
+#
+# If Instagram rotates this id the call returns {"errors":[...],"data":null}. To find
+# the current one: open a profile in Chrome DevTools → Network → filter "graphql/query"
+# → scroll the grid → copy the doc_id of the request whose response contains
+# xdt_api__v1__feed__user_timeline_graphql_connection.
+_GRAPHQL_DOC_ID = "9310670392322965"
+_TIMELINE_KEY = "xdt_api__v1__feed__user_timeline_graphql_connection"
 
 
-def _load_user_ids(settings: Settings) -> dict[str, str]:
-    try:
-        with open(_cache_path(settings)) as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {}
-
-
-def _save_user_id(username: str, user_id: str, settings: Settings) -> None:
-    cache = _load_user_ids(settings)
-    cache[username] = user_id
-    try:
-        os.makedirs(settings.cookies_dir, exist_ok=True)
-        with open(_cache_path(settings), "w") as f:
-            json.dump(cache, f)
-    except OSError as exc:
-        print(f"[instagram] could not persist user id cache: {exc}", flush=True)
-
-
-def resolve_user_id(username: str, headers: dict, cookies: dict, settings: Settings) -> tuple[str, str]:
+def _duration_seconds(node: dict) -> float:
     """
-    Resolve a username to its numeric Instagram user id. Returns (user_id, error).
+    Pull video length out of the DASH manifest (mediaPresentationDuration="PT84.07S").
 
-    Instagram user ids never change, so a resolved id is cached to
-    <cookies_dir>/user_ids.json forever — both remaining live endpoints are
-    unreliable, so the cache is what keeps scraping working day to day.
-
-    Live resolution order, each a fallback for the previous:
-      1. web_profile_info  — canonical, but 400s permanently for some business
-         accounts ("Asset asset://laser.provider/... has been deleted")
-      2. topsearch         — search API, works but 429s easily
-
-    The old profile-HTML fallback was removed: Instagram's profile page is now a
-    client-rendered shell with no `profilePage_<id>` and no target-user data at
-    all, so it could never succeed — it only added ~30s of latency per failure.
+    This GraphQL query does not expose video_duration directly, but every reel
+    node carries a manifest that states it.
     """
-    cache = _load_user_ids(settings)
-    if username in cache:
-        return cache[username], ""
-
-    errors = []
-
-    # 1. web_profile_info
-    try:
-        resp = requests.get(
-            f"https://www.instagram.com/api/v1/users/web_profile_info/?username={username}",
-            headers=headers, cookies=cookies, timeout=30, impersonate="chrome110",
-        )
-        if resp.status_code == 200:
-            uid = resp.json().get("data", {}).get("user", {}).get("id", "")
-            if uid:
-                _save_user_id(username, uid, settings)
-                return uid, ""
-        errors.append(f"web_profile_info {resp.status_code}: {resp.text[:100]}")
-    except Exception as exc:
-        errors.append(f"web_profile_info error: {exc}")
-
-    # 2. topsearch
-    try:
-        resp = requests.get(
-            "https://www.instagram.com/web/search/topsearch/?context=blended&query=" + username,
-            headers=headers, cookies=cookies, timeout=30, impersonate="chrome110",
-        )
-        if resp.status_code == 200 and "application/json" in resp.headers.get("content-type", ""):
-            for entry in resp.json().get("users", []):
-                u = entry.get("user", {})
-                if u.get("username", "").lower() == username.lower():
-                    uid = str(u.get("pk", ""))
-                    if uid:
-                        _save_user_id(username, uid, settings)
-                        return uid, ""
-            errors.append(f"topsearch: @{username} not in results")
-        else:
-            errors.append(f"topsearch {resp.status_code} (blocked/non-JSON)")
-    except Exception as exc:
-        errors.append(f"topsearch error: {exc}")
-
-    print(f"[instagram] resolve_user_id failed for @{username}: {' | '.join(errors)}", flush=True)
-    return "", f"Could not resolve @{username}: {' | '.join(errors)}"
+    m = re.search(r'mediaPresentationDuration="PT([\d.]+)S"', node.get("video_dash_manifest") or "")
+    return float(m.group(1)) if m else 0.0
 
 
 def fetch_reels_metadata(url: str, max_videos: int, video_offset: int, settings: Settings) -> dict:
@@ -210,62 +150,86 @@ def fetch_reels_metadata(url: str, max_videos: int, video_offset: int, settings:
     headers = {**_IG_HEADERS_BASE, "X-CSRFToken": cookies.get("csrftoken", "")}
 
     try:
-        # 1. Resolve user ID (cached; web_profile_info is flaky — falls back to topsearch)
-        user_id, err = resolve_user_id(username, headers, cookies, settings)
-        if not user_id:
-            return {"stdout": "", "stderr": err, "returncode": 1}
-
-        print(f"[instagram] user_id={user_id}", flush=True)
-
-        # 2. Fetch reels via the profile feed endpoint.
+        # Page through the profile grid with the same GraphQL query the Instagram
+        # web app uses, then keep only reels (product_type == "clips").
         #
-        # /api/v1/clips/user/ is dead: it answers 200 with Instagram's HTML app
-        # shell instead of JSON, so .json() blew up with "Expecting value: line 1
-        # column 1". feed/user returns the same media fields plus non-reel posts,
-        # which we filter out by product_type.
+        # The old two-step (resolve @username -> numeric id, then /api/v1/feed/user/)
+        # is gone: both id resolvers were unreliable (web_profile_info 400s for some
+        # business accounts, topsearch is IP-blocked) and /api/v1/feed/user/ has since
+        # been gated to Instagram's HTML shell, same as /api/v1/clips/user/ before it.
         items = []
-        max_id = ""
+        cursor = ""
         skipped = 0
 
         while len(items) < max_videos:
-            url_feed = f"https://www.instagram.com/api/v1/feed/user/{user_id}/?count=33"
-            if max_id:
-                url_feed += f"&max_id={max_id}"
+            variables = {
+                "username": username,
+                "data": {"count": 33},
+                "__relay_internal__pv__PolarisIsLoggedInrelayprovider": True,
+                "__relay_internal__pv__PolarisShareSheetV3relayprovider": False,
+            }
+            if cursor:
+                variables["after"] = cursor
 
-            reels_resp = requests.get(
-                url_feed, headers=headers, cookies=cookies, timeout=30, impersonate="chrome110",
+            resp = requests.post(
+                _GRAPHQL_URL,
+                data={"doc_id": _GRAPHQL_DOC_ID, "variables": json.dumps(variables)},
+                headers={
+                    **headers,
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "Origin": "https://www.instagram.com",
+                    "Referer": f"https://www.instagram.com/{username}/",
+                },
+                cookies=cookies,
+                timeout=30,
+                impersonate="chrome110",
             )
 
-            content_type = reels_resp.headers.get("content-type", "")
-            if reels_resp.status_code != 200 or "application/json" not in content_type:
+            content_type = resp.headers.get("content-type", "")
+            if resp.status_code != 200 or "application/json" not in content_type:
                 msg = (
-                    f"HTTP {reels_resp.status_code} ({content_type or 'no content-type'}) "
-                    f"on feed/user: {reels_resp.text[:200]}"
+                    f"HTTP {resp.status_code} ({content_type or 'no content-type'}) on graphql"
+                    f"{' [COOKIE DEAD - refresh via POST /instagram/cookie]' if resp.status_code == 401 else ''}"
+                    f": {resp.text[:200]}"
                 )
                 print(f"[instagram] {msg}", flush=True)
                 if not items:
                     return {"stdout": "", "stderr": msg, "returncode": 1}
                 break
 
-            resp_json = reels_resp.json()
-            new_items = [i for i in resp_json.get("items", []) if i.get("product_type") == "clips"]
-
-            if not resp_json.get("items"):
+            payload = resp.json()
+            connection = (payload.get("data") or {}).get(_TIMELINE_KEY)
+            if connection is None:
+                msg = (
+                    f"graphql returned no timeline (doc_id {_GRAPHQL_DOC_ID} may be stale): "
+                    f"{json.dumps(payload.get('errors') or payload)[:200]}"
+                )
+                print(f"[instagram] {msg}", flush=True)
+                if not items:
+                    return {"stdout": "", "stderr": msg, "returncode": 1}
                 break
 
-            for item in new_items:
+            edges = connection.get("edges", [])
+            if not edges:
+                break
+
+            for edge in edges:
+                node = edge.get("node") or {}
+                if node.get("product_type") != "clips":
+                    continue
                 if skipped < video_offset:
                     skipped += 1
                     continue
-                items.append(item)
+                items.append(node)
                 if len(items) >= max_videos:
                     break
 
-            if not resp_json.get("more_available"):
+            page_info = connection.get("page_info") or {}
+            if not page_info.get("has_next_page"):
                 break
 
-            max_id = resp_json.get("next_max_id", "")
-            if not max_id:
+            cursor = page_info.get("end_cursor") or ""
+            if not cursor:
                 break
 
             time.sleep(1.5) # Prevent aggressive rate limits between pages
@@ -287,10 +251,10 @@ def fetch_reels_metadata(url: str, max_videos: int, video_offset: int, settings:
                 "url": f"https://www.instagram.com/reel/{shortcode}/",
                 "webpage_url": f"https://www.instagram.com/reel/{shortcode}/",
                 "thumbnail": thumbnail,
-                "duration": media.get("video_duration", 0),
+                "duration": media.get("video_duration") or _duration_seconds(media),
                 "timestamp": media.get("taken_at", 0),
                 "tags": hashtags,
-                "view_count": media.get("play_count", 0),
+                "view_count": media.get("play_count") or media.get("view_count") or 0,
                 "account_handler": username,
             }))
 
