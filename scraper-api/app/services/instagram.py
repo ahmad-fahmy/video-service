@@ -119,8 +119,14 @@ def _duration_seconds(node: dict) -> float:
     This GraphQL query does not expose video_duration directly, but every reel
     node carries a manifest that states it.
     """
-    m = re.search(r'mediaPresentationDuration="PT([\d.]+)S"', node.get("video_dash_manifest") or "")
-    return float(m.group(1)) if m else 0.0
+    m = re.search(
+        r'mediaPresentationDuration="PT(?:(\d+)H)?(?:(\d+)M)?([\d.]+)S"',
+        node.get("video_dash_manifest") or "",
+    )
+    if not m:
+        return 0.0
+    hours, minutes, seconds = m.groups()
+    return int(hours or 0) * 3600 + int(minutes or 0) * 60 + float(seconds)
 
 
 def fetch_reels_metadata(url: str, max_videos: int, video_offset: int, settings: Settings) -> dict:
