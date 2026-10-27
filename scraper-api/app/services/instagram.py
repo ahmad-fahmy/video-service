@@ -109,7 +109,28 @@ _GRAPHQL_URL = "https://www.instagram.com/graphql/query"
 # → scroll the grid → copy the doc_id of the request whose response contains
 # xdt_api__v1__feed__user_timeline_graphql_connection.
 _GRAPHQL_DOC_ID = "9310670392322965"
+_GRAPHQL_FRIENDLY_NAME = "PolarisProfilePostsQuery"
 _TIMELINE_KEY = "xdt_api__v1__feed__user_timeline_graphql_connection"
+
+
+def _fetch_dtsg(username: str, headers: dict, cookies: dict) -> str:
+    """
+    Scrape the session-bound fb_dtsg token from the profile page HTML.
+
+    Since Oct 2026 graphql/query 302s to the homepage (→ 200 HTML shell) unless the
+    POST carries fb_dtsg + X-FB-Friendly-Name. Returns "" if the page has no token
+    (session logged out / checkpointed).
+
+    ponytail: one extra profile GET (~700KB) per metadata call. Cache the token per
+    session if call volume ever makes that matter.
+    """
+    resp = requests.get(
+        f"https://www.instagram.com/{username}/",
+        headers={"User-Agent": headers["User-Agent"]},
+        cookies=cookies, timeout=30, impersonate="chrome110",
+    )
+    m = re.search(r'"DTSGInitialData",\[\],\{"token":"([^"]+)"', resp.text)
+    return m.group(1) if m else ""
 
 
 def _duration_seconds(node: dict) -> float:
@@ -156,6 +177,12 @@ def fetch_reels_metadata(url: str, max_videos: int, video_offset: int, settings:
     headers = {**_IG_HEADERS_BASE, "X-CSRFToken": cookies.get("csrftoken", "")}
 
     try:
+        fb_dtsg = _fetch_dtsg(username, headers, cookies)
+        if not fb_dtsg:
+            msg = "fb_dtsg not found on profile page [COOKIE DEAD or account checkpointed - log in via browser, then refresh via POST /instagram/cookie]"
+            print(f"[instagram] {msg}", flush=True)
+            return {"stdout": "", "stderr": msg, "returncode": 1}
+
         # Page through the profile grid with the same GraphQL query the Instagram
         # web app uses, then keep only reels (product_type == "clips").
         #
@@ -179,9 +206,10 @@ def fetch_reels_metadata(url: str, max_videos: int, video_offset: int, settings:
 
             resp = requests.post(
                 _GRAPHQL_URL,
-                data={"doc_id": _GRAPHQL_DOC_ID, "variables": json.dumps(variables)},
+                data={"doc_id": _GRAPHQL_DOC_ID, "variables": json.dumps(variables), "fb_dtsg": fb_dtsg},
                 headers={
                     **headers,
+                    "X-FB-Friendly-Name": _GRAPHQL_FRIENDLY_NAME,
                     "Content-Type": "application/x-www-form-urlencoded",
                     "Origin": "https://www.instagram.com",
                     "Referer": f"https://www.instagram.com/{username}/",
@@ -191,8 +219,9 @@ def fetch_reels_metadata(url: str, max_videos: int, video_offset: int, settings:
                 impersonate="chrome110",
             )
 
+            # JSON body is served as text/javascript when fb_dtsg is sent; HTML = rejected.
             content_type = resp.headers.get("content-type", "")
-            if resp.status_code != 200 or "application/json" not in content_type:
+            if resp.status_code != 200 or "html" in content_type:
                 msg = (
                     f"HTTP {resp.status_code} ({content_type or 'no content-type'}) on graphql"
                     f"{' [COOKIE DEAD - refresh via POST /instagram/cookie]' if resp.status_code == 401 else ''}"
