@@ -56,10 +56,21 @@ def test():
     with tempfile.TemporaryDirectory() as tmp:
         st = _settings(tmp)
         url = "https://www.instagram.com/eka_hospital/reels/"
+        profile = _Resp({}, ct="text/html")
+        profile.text = '..."DTSGInitialData",[],{"token":"DTSG1"}...'
+        ig.requests.get = lambda *a, **k: profile
+
+        # 0. graphql POST carries fb_dtsg + friendly name (without them IG 302s to the HTML shell)
+        sent = {}
+        ig.requests.post = lambda *a, **k: sent.update(k) or _Resp(_page([], False))
+        ig.fetch_reels_metadata(url, 1, 0, st)
+        assert sent["data"]["fb_dtsg"] == "DTSG1", sent["data"]
+        assert sent["headers"]["X-FB-Friendly-Name"] == "PolarisProfilePostsQuery"
 
         # 1. non-reels are filtered out; duration comes from the DASH manifest
+        #    (JSON arrives as text/javascript once fb_dtsg is sent)
         pages = [_page(["a", "b", "c"], False, types={"b": "feed", "c": "carousel_container"})]
-        ig.requests.post = lambda *a, **k: _Resp(pages[0])
+        ig.requests.post = lambda *a, **k: _Resp(pages[0], ct="text/javascript; charset=utf-8")
         out = ig.fetch_reels_metadata(url, 10, 0, st)
         rows = [json.loads(l) for l in out["stdout"].splitlines()]
         assert out["returncode"] == 0
@@ -102,6 +113,11 @@ def test():
         ig.requests.post = lambda *a, **k: _Resp({}, 401, "text/html")
         out = ig.fetch_reels_metadata(url, 5, 0, st)
         assert "COOKIE DEAD" in out["stderr"], out["stderr"]
+
+        # 6b. profile page without fb_dtsg (logged out / checkpoint) fails before graphql
+        profile.text = "<html>login</html>"
+        out = ig.fetch_reels_metadata(url, 5, 0, st)
+        assert out["returncode"] == 1 and "fb_dtsg" in out["stderr"], out["stderr"]
 
         # 7. no sessionid at all
         # empty dir AND no env cookie -> nothing to authenticate with
