@@ -19,6 +19,12 @@ class Settings(BaseSettings):
 
     # Instagram
     instagram_cookie: str = ""     # raw browser Cookie header string
+    ig_source: str = "web"         # web (cookie) | graph (official Meta API)
+
+    # Meta Graph API
+    meta_access_token: str = ""
+    meta_graph_version: str = "v27.0"
+    meta_ig_user_id: str = ""      # empty → resolved from handle via me/accounts
 
     # Paths
     cookies_dir: str = "/cookies"

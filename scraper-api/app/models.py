@@ -4,6 +4,7 @@ from pydantic import BaseModel, HttpUrl, field_validator
 
 class MetadataRequest(BaseModel):
     url: str
+    platform: str = "instagram"
     max_videos: int = 10
     video_offset: int = 0
 
@@ -22,6 +23,8 @@ class MetadataResponse(BaseModel):
 class DownloadRequest(BaseModel):
     source_id: str
     source_url: str
+    platform: str = "instagram"
+    media_id: Optional[str] = None
     thumbnail_url: Optional[str] = None
 
 
