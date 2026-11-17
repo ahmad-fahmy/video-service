@@ -592,9 +592,9 @@
     },
     {
       "parameters": {
-        "resume": "timeout",
-        "waitAmount": 5,
-        "waitUnit": "seconds"
+        "resume": "timeInterval",
+        "amount": 5,
+        "unit": "seconds"
       },
       "id": "6f7d8e9a-b0c1-4d2e-bf3a-5b6c7d8e9f0a",
       "name": "Wait (Loop Delay)",
