@@ -8,6 +8,8 @@ All business logic lives in the app/ package:
   app/services/storage.py    S3 upload via boto3
   app/routers/scraper.py     POST /metadata, POST /download
   app/routers/cookie.py      POST /instagram/cookie
+  app/routers/health.py      GET /health/meta
+  app/sources/               Source adapters (instagram graph | web)
 """
 import os
 from contextlib import asynccontextmanager
@@ -16,7 +18,7 @@ from typing import AsyncGenerator
 from fastapi import FastAPI
 
 from app.config import get_settings
-from app.routers import cookie, scraper
+from app.routers import cookie, health, scraper
 
 
 @asynccontextmanager
@@ -44,6 +46,7 @@ app = FastAPI(
 
 app.include_router(scraper.router)
 app.include_router(cookie.router)
+app.include_router(health.router)
 
 
 @app.get("/health", tags=["health"])

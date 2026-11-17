@@ -26,5 +26,3 @@ COPY .env .
 RUN mkdir -p /tmp/downloads /cookies && chmod 777 /tmp/downloads /cookies
 
 EXPOSE 7000
-
-CMD ["uv", "run", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "7000"]
